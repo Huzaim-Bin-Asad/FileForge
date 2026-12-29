@@ -123,6 +123,9 @@ project:
 ## Post-deploy checklist
 
 - [ ] Migrations applied to the production database
+  - `0011_account_protection` must be in place before the code that uses it
+    goes live. Without its tables, two-factor login and every settings action
+    that asks for a password or an emailed code fail.
 - [ ] All required env vars set for the Production (and Preview, if used) environment
 - [ ] Google OAuth redirect URI updated with the real domain
 - [ ] SMTP credentials set (or accept reset links only reaching logs)

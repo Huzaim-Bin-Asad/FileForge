@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import { db } from "@/lib/db/client";
-import { emailChangeTokens, users } from "@/lib/db/schema";
+import { emailChangeTokens, passwordResetTokens, users } from "@/lib/db/schema";
 import { confirmEmailChangeSchema } from "@/lib/auth/validation";
 import { getSessionUser } from "@/lib/auth/session";
+import { clearAttempts, limitAttempts } from "@/lib/auth/attempts";
+import { sendEmailChangedNotice } from "@/lib/auth/email";
 import { hashCode } from "@/lib/auth/otpCode";
 import { checkRateLimit } from "@/lib/rateLimit";
 
@@ -30,6 +32,9 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 });
   }
+
+  const limited = await limitAttempts(sessionUser.id, "email_change");
+  if (limited) return limited;
 
   const codeHash = hashCode(parsed.data.code);
   const [pending] = await db
@@ -64,14 +69,42 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  await db
-    .update(users)
-    .set({ email: pending.newEmail, updatedAt: new Date() })
-    .where(eq(users.id, sessionUser.id));
-  await db
-    .update(emailChangeTokens)
-    .set({ usedAt: new Date() })
-    .where(eq(emailChangeTokens.id, pending.id));
+  const [before] = await db
+    .select({ email: users.email })
+    .from(users)
+    .where(eq(users.id, sessionUser.id))
+    .limit(1);
+
+  // One transaction: reset links already sent to the old mailbox must stop
+  // working at the moment the address changes.
+  const now = new Date();
+  await db.batch([
+    db
+      .update(users)
+      .set({ email: pending.newEmail, updatedAt: now })
+      .where(eq(users.id, sessionUser.id)),
+    // Every pending change, so an older code can't move the account again.
+    db
+      .update(emailChangeTokens)
+      .set({ usedAt: now })
+      .where(and(eq(emailChangeTokens.userId, sessionUser.id), isNull(emailChangeTokens.usedAt))),
+    db
+      .update(passwordResetTokens)
+      .set({ usedAt: now })
+      .where(
+        and(eq(passwordResetTokens.userId, sessionUser.id), isNull(passwordResetTokens.usedAt))
+      ),
+  ]);
+  await clearAttempts(sessionUser.id, "email_change");
+
+  if (before) {
+    try {
+      await sendEmailChangedNotice(before.email);
+    } catch (e) {
+      // The change already happened; a lost notice must not report it as failed.
+      console.error("sendEmailChangedNotice failed", e);
+    }
+  }
 
   return NextResponse.json({ ok: true, email: pending.newEmail });
 }

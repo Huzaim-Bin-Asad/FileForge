@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ShieldCheck, ShieldOff } from "lucide-react";
 import Button from "@/components/ui/Button";
-import Input, { PasswordInput } from "@/components/ui/Input";
+import Input from "@/components/ui/Input";
 import Alert from "@/components/ui/Alert";
 import { toast } from "@/lib/toast";
 
@@ -12,16 +12,13 @@ type Stage = "idle" | "setup" | "codes" | "disable";
 
 export default function TwoFactorSettings({
   enabled,
-  hasPassword,
 }: {
   enabled: boolean;
-  hasPassword: boolean;
 }) {
   const router = useRouter();
   const [stage, setStage] = useState<Stage>("idle");
   const [secret, setSecret] = useState("");
   const [code, setCode] = useState("");
-  const [password, setPassword] = useState("");
   const [disableCode, setDisableCode] = useState("");
   const [backupCodes, setBackupCodes] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +28,6 @@ export default function TwoFactorSettings({
     setStage("idle");
     setSecret("");
     setCode("");
-    setPassword("");
     setDisableCode("");
     setError(null);
   }
@@ -87,10 +83,7 @@ export default function TwoFactorSettings({
       const res = await fetch("/api/account/2fa/disable", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          password: hasPassword ? password : undefined,
-          code: disableCode || undefined,
-        }),
+        body: JSON.stringify({ code: disableCode }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -165,22 +158,15 @@ export default function TwoFactorSettings({
     return (
       <form onSubmit={handleDisable} className="space-y-4">
         {error && <Alert>{error}</Alert>}
-        {hasPassword ? (
-          <PasswordInput
-            label="Confirm your password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-        ) : (
-          <Input
-            label="Authentication or backup code"
-            value={disableCode}
-            onChange={(e) => setDisableCode(e.target.value)}
-            required
-          />
-        )}
+        <Input
+          label="Authentication or backup code"
+          autoComplete="one-time-code"
+          hint="From your authenticator app, or one of the backup codes you saved."
+          value={disableCode}
+          onChange={(e) => setDisableCode(e.target.value)}
+          autoFocus
+          required
+        />
         <div className="flex gap-3">
           <Button type="submit" variant="danger" loading={loading}>
             Turn off

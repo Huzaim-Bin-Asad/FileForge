@@ -35,3 +35,30 @@ export async function sendEmailChangeCode(newEmail: string, code: string): Promi
     text: `Your FileForge verification code: ${code}\n\nThis code expires in 15 minutes. If you didn't request this, you can ignore this email.`,
   });
 }
+
+/** Sent to the *current* address, to confirm a change to an account that has no password. */
+export async function sendConfirmCode(email: string, code: string): Promise<void> {
+  await sendEmail({
+    to: email,
+    subject: `${code} is your FileForge confirmation code`,
+    html: `
+      <p>Use this code to confirm a change to your FileForge account:</p>
+      <p style="font-size: 28px; font-weight: 700; letter-spacing: 4px;">${code}</p>
+      <p>This code expires in 15 minutes. If you didn't ask for it, don't share it: someone may be signed in to your account.</p>
+    `,
+    text: `Your FileForge confirmation code: ${code}\n\nThis code expires in 15 minutes. If you didn't ask for it, don't share it: someone may be signed in to your account.`,
+  });
+}
+
+/** Tells the *old* address after an email change. Leaves the new one out, since the old mailbox may no longer be private. */
+export async function sendEmailChangedNotice(oldEmail: string): Promise<void> {
+  await sendEmail({
+    to: oldEmail,
+    subject: "Your FileForge email was changed",
+    html: `
+      <p>The sign-in email for your FileForge account was changed, and this address no longer works for it.</p>
+      <p>If you didn't do this, someone else has access to your account.</p>
+    `,
+    text: `The sign-in email for your FileForge account was changed, and this address no longer works for it.\n\nIf you didn't do this, someone else has access to your account.`,
+  });
+}

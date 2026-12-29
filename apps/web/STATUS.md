@@ -59,7 +59,7 @@ These are open. They are not bugs in the Phase 4 path itself.
 3. **No billing processor.** Profile → Usage & Billing shows a Pro plan at $20/mo. `UpgradeButton` only toasts "Billing isn't live yet." Usage is metered (`lib/usage.ts`); the "billing period" is the calendar month.
 4. **No webhooks.** Job status is poll-only (`GET /api/v1/jobs/:id`). The site no longer advertises them.
 5. **No caller-supplied idempotency key on `POST /api/v1/convert`.** Idempotency today is internal (queue message key, usage-event unique index), not an `Idempotency-Key` header. The site no longer advertises one.
-6. **Email and rate limits degrade quietly when unset.** Without SMTP, mail is logged (and thrown only in production — see `lib/email.ts`). Without Upstash, `checkRateLimit` skips the limit. Both are called out in DEPLOYMENT.md.
+6. **Email and rate limits degrade quietly when unset.** Without SMTP, mail is logged (and thrown only in production — see `lib/email.ts`). Without Upstash, `checkRateLimit` skips the limit. Guesses at 2FA codes, settings passwords and emailed codes are also limited per account in Postgres (`lib/auth/attempts.ts`), which is always on; the first login step (email and password) is not. Both are called out in DEPLOYMENT.md.
 
 ## Dashboard crash fixed with this file
 

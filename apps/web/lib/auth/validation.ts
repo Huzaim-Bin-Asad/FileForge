@@ -28,6 +28,7 @@ export const changePasswordSchema = z.object({
 });
 
 export const setPasswordSchema = z.object({
+  confirmationCode: z.string().optional(),
   newPassword: passwordSchema,
 });
 
@@ -55,8 +56,7 @@ export const twoFactorEnableSchema = z.object({
 });
 
 export const twoFactorDisableSchema = z.object({
-  password: z.string().optional(),
-  code: z.string().optional(),
+  code: z.string().trim().min(1, "Enter a code from your authenticator app or a backup code."),
 });
 
 export const twoFactorLoginVerifySchema = z.object({
@@ -69,6 +69,7 @@ export const twoFactorLoginVerifySchema = z.object({
 export const requestEmailChangeSchema = z.object({
   newEmail: emailSchema,
   password: z.string().optional(),
+  confirmationCode: z.string().optional(),
 });
 
 export const confirmEmailChangeSchema = z.object({

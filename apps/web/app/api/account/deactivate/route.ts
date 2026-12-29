@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { users } from "@/lib/db/schema";
 import { deactivateAccountSchema } from "@/lib/auth/validation";
-import { verifyPassword } from "@/lib/auth/password";
+import { confirmPassword } from "@/lib/auth/confirmIdentity";
 import { clearSessionCookies, getSessionUser, revokeAllSessions } from "@/lib/auth/session";
 
 export const runtime = "nodejs";
@@ -31,13 +31,11 @@ export async function POST(req: NextRequest) {
   }
 
   if (user.passwordHash) {
-    if (!parsed.data.password) {
-      return NextResponse.json({ error: "Password is required." }, { status: 400 });
-    }
-    const valid = await verifyPassword(parsed.data.password, user.passwordHash);
-    if (!valid) {
-      return NextResponse.json({ error: "Password is incorrect." }, { status: 400 });
-    }
+    const refused = await confirmPassword(
+      { id: user.id, passwordHash: user.passwordHash },
+      parsed.data.password
+    );
+    if (refused) return refused;
   } else if (parsed.data.confirmation !== "DEACTIVATE") {
     return NextResponse.json(
       { error: "Type DEACTIVATE to confirm." },

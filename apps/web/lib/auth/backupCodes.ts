@@ -42,9 +42,10 @@ export async function consumeBackupCode(userId: string, code: string): Promise<b
   if (!cleaned) return false;
   const codeHash = hashCode(cleaned);
 
-  const [row] = await db
-    .select({ id: backupCodes.id })
-    .from(backupCodes)
+  // One statement, so two requests with the same code can't both win.
+  const used = await db
+    .update(backupCodes)
+    .set({ usedAt: new Date() })
     .where(
       and(
         eq(backupCodes.userId, userId),
@@ -52,11 +53,8 @@ export async function consumeBackupCode(userId: string, code: string): Promise<b
         isNull(backupCodes.usedAt)
       )
     )
-    .limit(1);
-  if (!row) return false;
-
-  await db.update(backupCodes).set({ usedAt: new Date() }).where(eq(backupCodes.id, row.id));
-  return true;
+    .returning({ id: backupCodes.id });
+  return used.length > 0;
 }
 
 export async function countRemainingBackupCodes(userId: string): Promise<number> {

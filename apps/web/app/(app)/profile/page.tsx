@@ -146,7 +146,7 @@ export default async function ProfilePage({
                     You log in with Google. Add a password to log in with your email address
                     too. Google keeps working.
                   </p>
-                  <SetPasswordForm />
+                  <SetPasswordForm email={user.email} />
                 </>
               )}
             </Card>
@@ -159,7 +159,7 @@ export default async function ProfilePage({
                 Require a code from an authenticator app, in addition to your
                 password or Google sign-in.
               </p>
-              <TwoFactorSettings enabled={twoFactorEnabled} hasPassword={hasPassword} />
+              <TwoFactorSettings enabled={twoFactorEnabled} />
             </Card>
           </>
         )}

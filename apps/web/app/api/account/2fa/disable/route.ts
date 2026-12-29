@@ -4,17 +4,15 @@ import { db } from "@/lib/db/client";
 import { backupCodes as backupCodesTable, users } from "@/lib/db/schema";
 import { twoFactorDisableSchema } from "@/lib/auth/validation";
 import { getSessionUser } from "@/lib/auth/session";
-import { verifyPassword } from "@/lib/auth/password";
-import { decryptTotpSecret, verifyTotp } from "@/lib/auth/totp";
-import { consumeBackupCode } from "@/lib/auth/backupCodes";
+import { confirmTwoFactor } from "@/lib/auth/confirmIdentity";
 import { checkRateLimit } from "@/lib/rateLimit";
 
 export const runtime = "nodejs";
 
 /**
- * Turning 2FA off needs proof of *something* beyond the session cookie —
- * either the account password, or a still-valid TOTP/backup code. A
- * Google-only account (no password) must use the latter.
+ * Turning 2FA off takes a code from it: the authenticator's or a backup code.
+ * The password isn't enough, or the second factor would only ever be as strong
+ * as the first.
  */
 export async function POST(req: NextRequest) {
   const sessionUser = await getSessionUser();
@@ -44,21 +42,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Two-factor authentication isn't on." }, { status: 400 });
   }
 
-  let verified = false;
-  if (parsed.data.password && user.passwordHash) {
-    verified = await verifyPassword(parsed.data.password, user.passwordHash);
-  }
-  if (!verified && parsed.data.code) {
-    const secret = decryptTotpSecret(user.totpSecretEnc);
-    verified = verifyTotp(secret, parsed.data.code) || (await consumeBackupCode(user.id, parsed.data.code));
-  }
-
-  if (!verified) {
-    return NextResponse.json(
-      { error: "Enter your password or a valid code to turn this off." },
-      { status: 400 }
-    );
-  }
+  const refused = await confirmTwoFactor(
+    { id: user.id, totpSecretEnc: user.totpSecretEnc },
+    parsed.data.code
+  );
+  if (refused) return refused;
 
   await db
     .update(users)

@@ -4,8 +4,7 @@ import { db } from "@/lib/db/client";
 import { users } from "@/lib/db/schema";
 import { twoFactorLoginVerifySchema } from "@/lib/auth/validation";
 import { verifyTwoFactorChallenge } from "@/lib/auth/twoFactorChallenge";
-import { decryptTotpSecret, verifyTotp } from "@/lib/auth/totp";
-import { consumeBackupCode } from "@/lib/auth/backupCodes";
+import { confirmTwoFactor } from "@/lib/auth/confirmIdentity";
 import { createSession } from "@/lib/auth/session";
 import { checkRateLimit } from "@/lib/rateLimit";
 
@@ -16,7 +15,8 @@ export const runtime = "nodejs";
  * verified — see login/route.ts and google/callback/route.ts). Rate
  * limited on top of the code's own tolerance window: a 6-digit TOTP code
  * has only 10^6 values, and the ±30s window in verifyTotp accepts 3 of them
- * at once, so guessing needs to stay expensive regardless.
+ * at once, so guessing needs to stay expensive regardless. confirmTwoFactor
+ * also limits guesses per account, whatever address they come from.
  */
 export async function POST(req: NextRequest) {
   const rate = await checkRateLimit(req, "login-2fa", { limit: 10, windowSeconds: 300 });
@@ -49,15 +49,12 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const code = parsed.data.code.trim();
-  const validTotp = /^\d{6}$/.test(code.replace(/\s+/g, ""))
-    ? verifyTotp(decryptTotpSecret(user.totpSecretEnc), code)
-    : false;
-  const validBackup = validTotp ? false : await consumeBackupCode(user.id, code);
-
-  if (!validTotp && !validBackup) {
-    return NextResponse.json({ error: "That code didn't work. Try again." }, { status: 401 });
-  }
+  const refused = await confirmTwoFactor(
+    { id: user.id, totpSecretEnc: user.totpSecretEnc },
+    parsed.data.code.trim(),
+    401
+  );
+  if (refused) return refused;
 
   await createSession({ id: user.id, email: user.email });
 

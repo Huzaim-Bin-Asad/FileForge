@@ -6,6 +6,7 @@ import {
   timestamp,
   integer,
   jsonb,
+  primaryKey,
   index,
   uniqueIndex,
   check,
@@ -118,6 +119,39 @@ export const emailChangeTokens = pgTable(
     usedAt: timestamp("used_at", { withTimezone: true }),
   },
   (table) => [index("email_change_tokens_user_id_idx").on(table.userId)]
+);
+
+/**
+ * Codes emailed to an account's *current* address, to confirm a sensitive
+ * change on an account with no password. See lib/auth/confirmIdentity.ts.
+ */
+export const confirmCodes = pgTable(
+  "confirm_codes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    codeHash: text("code_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+  },
+  (table) => [index("confirm_codes_user_id_idx").on(table.userId)]
+);
+
+/** Per-account guess counters; one row per user and kind. See lib/auth/attempts.ts. */
+export const authAttempts = pgTable(
+  "auth_attempts",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    count: integer("count").notNull(),
+    windowStartedAt: timestamp("window_started_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.kind] })]
 );
 
 export const collections = pgTable(

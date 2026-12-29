@@ -3,12 +3,16 @@ import { eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { users } from "@/lib/db/schema";
 import { changePasswordSchema, setPasswordSchema } from "@/lib/auth/validation";
-import { hashPassword, verifyPassword } from "@/lib/auth/password";
+import { confirmEmailedCode, confirmPassword } from "@/lib/auth/confirmIdentity";
+import { hashPassword } from "@/lib/auth/password";
 import { clearSessionCookies, getSessionUser, revokeAllSessions } from "@/lib/auth/session";
 
 export const runtime = "nodejs";
 
-/** Sets a first password for an account that signs in with Google only. */
+/**
+ * Sets a first password for an account that signs in with Google only. A new
+ * password is a lasting way in, so it takes a code sent to the account's email.
+ */
 export async function POST(req: NextRequest) {
   const sessionUser = await getSessionUser();
   if (!sessionUser) {
@@ -32,6 +36,9 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   }
+
+  const refused = await confirmEmailedCode(user.id, parsed.data.confirmationCode);
+  if (refused) return refused;
 
   const passwordHash = await hashPassword(parsed.data.newPassword);
   await db
@@ -67,10 +74,12 @@ export async function PATCH(req: NextRequest) {
     );
   }
 
-  const valid = await verifyPassword(currentPassword, user.passwordHash);
-  if (!valid) {
-    return NextResponse.json({ error: "Current password is incorrect." }, { status: 400 });
-  }
+  const refused = await confirmPassword(
+    { id: user.id, passwordHash: user.passwordHash },
+    currentPassword,
+    "Current password is incorrect."
+  );
+  if (refused) return refused;
 
   const passwordHash = await hashPassword(newPassword);
   await db

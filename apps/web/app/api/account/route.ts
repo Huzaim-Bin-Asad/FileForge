@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { users } from "@/lib/db/schema";
 import { deleteAccountSchema } from "@/lib/auth/validation";
-import { verifyPassword } from "@/lib/auth/password";
+import { confirmPassword } from "@/lib/auth/confirmIdentity";
 import { clearSessionCookies, getSessionUser } from "@/lib/auth/session";
 import { listUserBlobPaths, purgeUserBlobs } from "@/lib/conversionStorage";
 
@@ -27,13 +27,11 @@ export async function DELETE(req: NextRequest) {
   }
 
   if (user.passwordHash) {
-    if (!parsed.data.password) {
-      return NextResponse.json({ error: "Password is required." }, { status: 400 });
-    }
-    const valid = await verifyPassword(parsed.data.password, user.passwordHash);
-    if (!valid) {
-      return NextResponse.json({ error: "Password is incorrect." }, { status: 400 });
-    }
+    const refused = await confirmPassword(
+      { id: user.id, passwordHash: user.passwordHash },
+      parsed.data.password
+    );
+    if (refused) return refused;
   } else if (parsed.data.confirmation !== "DELETE") {
     return NextResponse.json(
       { error: 'Type DELETE to confirm account deletion.' },

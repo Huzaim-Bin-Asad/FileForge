@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import Button from "@/components/ui/Button";
 import Input, { PasswordInput } from "@/components/ui/Input";
 import Alert from "@/components/ui/Alert";
+import { messageOf, sendJson } from "@/lib/apiError";
 import { toast } from "@/lib/toast";
 
 /**
- * New email -> (password, if the account has one) -> emailed code.
+ * New email -> proof it's you -> code emailed to the new address. The proof is
+ * the password, or for an account without one, a code sent to the current email.
  *
  * The new-email and password fields are deliberately on separate steps: a
  * form holding an email field followed by a password field is exactly what
@@ -28,19 +30,27 @@ export default function EmailChangeForm({
   const router = useRouter();
   const [newEmail, setNewEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [ownCode, setOwnCode] = useState("");
   const [code, setCode] = useState("");
-  const [step, setStep] = useState<"email" | "password" | "confirm">("email");
+  const [step, setStep] = useState<"email" | "identity" | "confirm">("email");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  function handleEmailStep(e: FormEvent) {
-    if (hasPassword) {
-      e.preventDefault();
-      setError(null);
-      setStep("password");
-      return;
+  async function handleEmailStep(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (!hasPassword) {
+      setLoading(true);
+      try {
+        await sendJson("/api/account/confirm-code", "POST");
+      } catch (err) {
+        setError(messageOf(err));
+        return;
+      } finally {
+        setLoading(false);
+      }
     }
-    return handleRequest(e);
+    setStep("identity");
   }
 
   async function handleRequest(e: FormEvent) {
@@ -51,7 +61,7 @@ export default function EmailChangeForm({
       const res = await fetch("/api/account/email/request", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ newEmail, password: hasPassword ? password : undefined }),
+        body: JSON.stringify({ newEmail, ...(hasPassword ? { password } : { confirmationCode: ownCode }) }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -86,6 +96,7 @@ export default function EmailChangeForm({
       setStep("email");
       setNewEmail("");
       setPassword("");
+      setOwnCode("");
       setCode("");
       router.refresh();
     } catch {
@@ -120,6 +131,8 @@ export default function EmailChangeForm({
             onClick={() => {
               setStep("email");
               setPassword("");
+              setOwnCode("");
+              setCode("");
               setError(null);
             }}
           >
@@ -130,13 +143,14 @@ export default function EmailChangeForm({
     );
   }
 
-  if (step === "password") {
+  if (step === "identity") {
     return (
       <form onSubmit={handleRequest} className="space-y-4">
         {error && <Alert>{error}</Alert>}
         <p className="text-sm text-ink-muted">
           Confirm it&apos;s you to change your email to{" "}
           <span className="font-medium text-ink">{newEmail}</span>.
+          {hasPassword ? null : ` Enter the code we sent to ${currentEmail}.`}
         </p>
         <input
           type="text"
@@ -146,18 +160,31 @@ export default function EmailChangeForm({
           readOnly
           hidden
         />
-        <PasswordInput
-          label="Current password"
-          name="current-password"
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          autoFocus
-          required
-        />
+        {hasPassword ? (
+          <PasswordInput
+            label="Current password"
+            name="current-password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoFocus
+            required
+          />
+        ) : (
+          <Input
+            key="own-code"
+            label="Code from your current email"
+            autoComplete="one-time-code"
+            inputMode="numeric"
+            value={ownCode}
+            onChange={(e) => setOwnCode(e.target.value)}
+            autoFocus
+            required
+          />
+        )}
         <div className="flex gap-3">
           <Button type="submit" loading={loading}>
-            Send verification code
+            Send code to new email
           </Button>
           <Button
             type="button"
@@ -165,6 +192,8 @@ export default function EmailChangeForm({
             onClick={() => {
               setStep("email");
               setPassword("");
+              setOwnCode("");
+              setCode("");
               setError(null);
             }}
           >
@@ -188,7 +217,7 @@ export default function EmailChangeForm({
         required
       />
       <Button type="submit" loading={loading}>
-        {hasPassword ? "Continue" : "Send verification code"}
+        Continue
       </Button>
     </form>
   );
