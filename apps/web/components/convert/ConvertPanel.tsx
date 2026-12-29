@@ -3,26 +3,15 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  ArrowLeftRight,
-  Check,
-  CheckCircle2,
-  Loader2,
-  RefreshCw,
-  XCircle,
-} from "lucide-react";
-import Button from "@/components/ui/Button";
-import Alert from "@/components/ui/Alert";
+import { CheckCircle2, Download, Loader2, XCircle } from "lucide-react";
+import Button, { iconButtonClass } from "@/components/ui/Button";
+import Card, { CardHeader } from "@/components/ui/Card";
 import Dropdown from "@/components/ui/Dropdown";
-import FileDropzone, { ReplaceFileDrop, type FileStatus } from "@/components/convert/FileDropzone";
-import FormatIcon from "@/components/convert/FormatIcon";
-import {
-  ACCEPTED_EXTENSIONS,
-  getTargetsForExtension,
-  type ConversionTarget,
-} from "@/lib/converters/catalog";
-import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/uploadLimits";
-import { cn } from "@/lib/utils";
+import FileDropzone, { SelectedFile } from "@/components/convert/FileDropzone";
+import TargetPicker from "@/components/convert/TargetPicker";
+import { useFileChoice } from "@/components/convert/useFileChoice";
+import { requestConversion, saveBlob } from "@/lib/convert/client";
+import { FORMAT_NAMES } from "@/lib/tools";
 import {
   addAttempt,
   getServerSnapshot,
@@ -57,13 +46,6 @@ interface Row {
   time: number;
 }
 
-const ACCEPT = ACCEPTED_EXTENSIONS.map((ext) => `.${ext}`).join(",");
-
-function getExtension(filename: string): string {
-  const match = filename.match(/\.([^.]+)$/);
-  return match ? match[1]!.toLowerCase() : "";
-}
-
 export default function ConvertPanel({
   sessionId,
   serverAttempts,
@@ -74,10 +56,8 @@ export default function ConvertPanel({
   collections?: CollectionRef[];
 }) {
   const router = useRouter();
-  const [file, setFile] = useState<File | null>(null);
-  const [chosen, setChosen] = useState<ConversionTarget | null>(null);
+  const { file, select, targets, target, setTarget, problem } = useFileChoice();
   const [collectionId, setCollectionId] = useState("");
-  const [error, setError] = useState<string | null>(null);
   // In-flight attempts live in a module-level store keyed by session, not
   // local state — a conversion started here keeps its entry even if the user
   // navigates away and back before it finishes. See lib/convert/attemptsStore.
@@ -87,10 +67,6 @@ export default function ConvertPanel({
     getServerSnapshot
   );
 
-  const sourceExt = file ? getExtension(file.name) : "";
-  const targets = useMemo(() => (sourceExt ? getTargetsForExtension(sourceExt) : []), [sourceExt]);
-  // A file with exactly one possible output (e.g. .txt → PDF) needs no choosing.
-  const target = chosen ?? (targets.length === 1 ? targets[0]! : null);
   const busy = attempts.some((a) => a.status === "processing");
 
   // The server's rows are the record; local entries fill in what it can't
@@ -110,245 +86,136 @@ export default function ConvertPanel({
 
   const collectionOptions = useMemo(
     () => [
-      { value: "", label: "Don't file it" },
+      { value: "", label: "No collection" },
       ...collections.map((c) => ({ value: c.id, label: c.name })),
     ],
     [collections]
   );
 
-  const fileStatus: FileStatus | undefined = !file
-    ? undefined
-    : error
-      ? { ok: false, label: "File too large" }
-      : targets.length === 0
-        ? { ok: false, label: "Unsupported format" }
-        : { ok: true, label: "Ready to convert" };
-
-  function selectFile(next: File | null) {
-    setFile(next);
-    setChosen(null);
-    setError(
-      next && next.size > MAX_UPLOAD_BYTES
-        ? `That file is too large. FileForge accepts files up to ${MAX_UPLOAD_LABEL}.`
-        : null
-    );
-  }
-
   async function handleConvert() {
-    if (!file || !target || file.size > MAX_UPLOAD_BYTES) return;
+    if (!file || !target || problem) return;
     const id = Date.now();
-    const submitted = file;
-    setError(null);
     addAttempt(sessionId, {
       id,
-      filename: submitted.name,
+      filename: file.name,
       targetLabel: target.targetLabel,
       status: "processing",
     });
 
-    try {
-      const formData = new FormData();
-      formData.append("file", submitted);
-      formData.append("conversionType", target.type);
-      formData.append("sessionId", sessionId);
-      if (collectionId) formData.append("collectionId", collectionId);
-
-      const response = await fetch("/api/convert", { method: "POST", body: formData });
-
-      const jobId = response.headers.get("X-Job-Id");
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({ error: "Conversion failed." }));
-        patchAttempt(sessionId, id, {
-          status: "failed",
-          message: data.error ?? "Conversion failed.",
-          jobId,
-        });
-        router.refresh();
-        return;
-      }
-
-      const disposition = response.headers.get("Content-Disposition") ?? "";
-      const match = disposition.match(/filename="(.+)"/);
-      const downloadName = match ? match[1]! : submitted.name;
-
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = downloadName;
-      link.click();
-      window.URL.revokeObjectURL(url);
-
+    const result = await requestConversion({ file, type: target.type, sessionId, collectionId });
+    if (!result.ok) {
+      patchAttempt(sessionId, id, {
+        status: "failed",
+        message: result.message,
+        jobId: result.jobId,
+      });
+    } else {
+      saveBlob(result.blob, result.filename);
       patchAttempt(sessionId, id, {
         status: "completed",
-        jobId,
-        conversionId: response.headers.get("X-Conversion-Id"),
+        jobId: result.jobId,
+        conversionId: result.conversionId,
       });
-      setFile(null);
-      setChosen(null);
-      // Re-render the server-fetched session list and "Recent conversions".
-      router.refresh();
-    } catch (err) {
-      console.error(err);
-      patchAttempt(sessionId, id, { status: "failed", message: "Something went wrong." });
+      select(null);
     }
+    // Re-render the server-fetched session list and "Recent conversions".
+    router.refresh();
   }
 
   return (
-    <div className="flex w-full flex-col gap-4">
-      <div className="rounded-2xl border border-line bg-surface-elevated p-5 shadow-sm sm:p-7">
-        <FileDropzone file={file} onFileSelect={selectFile} accept={ACCEPT} status={fileStatus} />
-
-        {file && (
-          <div className="mt-6 flex flex-col gap-6">
-            {targets.length === 0 ? (
-              <Alert>
-                FileForge doesn&apos;t support .{sourceExt} files yet. Supported types:{" "}
-                {ACCEPTED_EXTENSIONS.join(", ")}.
-              </Alert>
+    <>
+      <div className="dog-ear rounded-xl border border-line-strong bg-surface-elevated p-4 pt-12 sm:p-7 sm:pt-12">
+        {!file ? (
+          <FileDropzone onFileSelect={select} />
+        ) : (
+          <div className="flex flex-col gap-6">
+            <SelectedFile file={file} problem={problem} onRemove={() => select(null)} disabled={busy} />
+            {problem ? (
+              <Button variant="secondary" onClick={() => select(null)} className="self-start">
+                Choose another file
+              </Button>
             ) : (
               <>
-                <div>
-                  <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-                    <p className="text-sm font-semibold text-ink">
-                      {targets.length === 1 ? "Converts to:" : "Convert to:"}
-                    </p>
-                    {targets.length > 1 && (
-                      <span className="text-xs text-ink-muted">Select destination format</span>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    {targets.map((t) => {
-                      const active = target?.type === t.type;
-                      return (
-                        <button
-                          key={t.type}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => setChosen(t)}
-                          className={cn(
-                            "flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-sm font-medium transition",
-                            active
-                              ? "border-ember-deep bg-ember-deep text-white"
-                              : "border-line bg-surface text-ink hover:bg-steel-soft"
-                          )}
-                        >
-                          <FormatIcon ext={t.targetExt} size="xs" />
-                          <span className="min-w-0 flex-1 truncate">{t.targetLabel}</span>
-                          {active && <Check className="h-4 w-4 shrink-0" strokeWidth={2.5} />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
+                <TargetPicker targets={targets} value={target} onChange={setTarget} disabled={busy} />
                 {collections.length > 0 && (
-                  <div className="flex items-center justify-between gap-3 border-t border-line pt-5">
-                    <label htmlFor="collection" className="text-xs font-medium text-ink-muted">
+                  <div>
+                    <p className="mb-2 text-sm font-medium text-ink" aria-hidden="true">
                       Save to collection
-                    </label>
+                    </p>
                     <Dropdown
                       id="collection"
                       label="Save to collection"
-                      placeholder="Don't file it"
+                      placeholder="No collection"
                       value={collectionId}
                       onChange={setCollectionId}
                       options={collectionOptions}
-                      className="w-44"
+                      className="w-full sm:w-64"
                     />
                   </div>
                 )}
+                <Button size="lg" loading={busy} disabled={!target} onClick={handleConvert}>
+                  {busy
+                    ? "Converting…"
+                    : target
+                      ? `Convert to ${FORMAT_NAMES[target.targetExt]}`
+                      : "Pick a format to continue"}
+                </Button>
               </>
             )}
-
-            {error && (
-              <p className="rounded-xl border border-danger/20 bg-danger-soft px-4 py-3 text-sm text-danger">
-                {error}
-              </p>
-            )}
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={() => selectFile(null)}
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted transition hover:text-ink"
-              >
-                <RefreshCw className="h-4 w-4" strokeWidth={1.8} />
-                Choose different file
-              </button>
-              {targets.length > 0 && (
-                <Button
-                  disabled={!target || busy || file.size > MAX_UPLOAD_BYTES}
-                  loading={busy}
-                  onClick={handleConvert}
-                  className="flex-1 sm:flex-none sm:min-w-[220px]"
-                >
-                  {!busy && <ArrowLeftRight className="h-4 w-4" strokeWidth={2.2} />}
-                  {busy ? "Converting…" : target ? `Convert to ${target.targetLabel}` : "Convert"}
-                </Button>
-              )}
-            </div>
           </div>
         )}
       </div>
 
-      {file && <ReplaceFileDrop accept={ACCEPT} onFileSelect={selectFile} />}
-
-      {rows.length > 0 && (
-        <div className="rounded-2xl border border-line bg-surface-elevated p-5">
-          <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-muted">
-            This session
-          </p>
-          <ul className="flex flex-col gap-2" aria-live="polite">
-            {rows.map((a) => (
-              <li
-                key={a.key}
-                className="flex items-start gap-3 rounded-xl border border-line bg-surface px-3.5 py-3"
-              >
-                {a.status === "processing" ? (
-                  <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-ember" />
-                ) : a.status === "completed" ? (
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
-                ) : (
-                  <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm text-ink">
-                    {a.filename} <span className="text-ink-muted">→ {a.targetLabel}</span>
-                  </p>
-                  <p
-                    className={cn(
-                      "text-xs",
-                      a.status === "failed" ? "text-danger" : "text-ink-muted"
-                    )}
-                  >
-                    {a.status === "processing" && "Processing…"}
-                    {a.status === "completed" &&
-                      (a.conversionId ? (
-                        <>
-                          Completed and saved ·{" "}
-                          <a
-                            href={`/api/conversions/${a.conversionId}/download`}
-                            className="font-medium underline underline-offset-2"
-                          >
-                            Download
-                          </a>{" "}
-                          ·{" "}
-                          <Link href="/history" className="font-medium underline underline-offset-2">
-                            View in history
-                          </Link>
-                        </>
-                      ) : (
-                        "Completed · check your downloads"
-                      ))}
-                    {a.status === "failed" && `Failed · ${a.message}`}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </div>
+      {/* Always mounted, so screen readers hear results as they are added. */}
+      <div aria-live="polite">
+        {rows.length > 0 && (
+          <Card>
+            <CardHeader title="This session" />
+            <ul className="-my-2 divide-y divide-line">
+              {rows.map((a) => (
+                <li key={a.key} className="flex min-h-14 items-center gap-3 py-2">
+                  {a.status === "processing" ? (
+                    <Loader2 className="h-5 w-5 shrink-0 animate-spin text-ember" aria-hidden="true" />
+                  ) : a.status === "completed" ? (
+                    <CheckCircle2 className="h-5 w-5 shrink-0 text-success" aria-hidden="true" />
+                  ) : (
+                    <XCircle className="h-5 w-5 shrink-0 text-danger" aria-hidden="true" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[15px] font-medium text-ink" title={a.filename}>
+                      {a.filename}
+                    </p>
+                    <p className={a.status === "failed" ? "text-sm text-danger" : "text-sm text-ink-muted"}>
+                      {a.status === "processing" && `Converting to ${a.targetLabel}…`}
+                      {a.status === "failed" && `${a.targetLabel} failed. ${a.message ?? ""}`}
+                      {a.status === "completed" &&
+                        (a.conversionId ? (
+                          <>
+                            Converted to {a.targetLabel}, saved to{" "}
+                            <Link href="/history" className="underline underline-offset-3 hover:text-ink">
+                              history
+                            </Link>
+                          </>
+                        ) : (
+                          `Converted to ${a.targetLabel}. There is no saved copy.`
+                        ))}
+                    </p>
+                  </div>
+                  {a.status === "completed" && a.conversionId ? (
+                    <a
+                      href={`/api/conversions/${a.conversionId}/download`}
+                      aria-label={`Download ${a.filename} as ${a.targetLabel}`}
+                      className={iconButtonClass}
+                    >
+                      <Download className="h-4.5 w-4.5" aria-hidden="true" />
+                    </a>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
+      </div>
+    </>
   );
 }

@@ -2,10 +2,12 @@ import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/auth/session";
 import { listSessions } from "@/lib/convertSessions";
 import SessionList from "@/components/convert/SessionList";
+import { ButtonLink } from "@/components/ui/Button";
+import Card, { EmptyState } from "@/components/ui/Card";
 import WorkspaceShell from "@/components/workspace/WorkspaceShell";
 
 export const metadata = {
-  title: "Convert sessions | FileForge",
+  title: "Sessions | FileForge",
 };
 
 export default async function ConvertSessionsPage() {
@@ -17,17 +19,29 @@ export default async function ConvertSessionsPage() {
   return (
     <WorkspaceShell
       title="Sessions"
-      subtitle="Each Convert tab is its own session. Pick one up where you left off."
+      subtitle="Each visit to Convert is a session. Open one to pick up where you left off."
+      action={
+        <ButtonLink href="/history" variant="secondary">
+          View all files
+        </ButtonLink>
+      }
     >
-      <section className="rounded-2xl border border-line bg-surface-elevated p-3">
-        {sessions.length === 0 ? (
-          <p className="p-3 text-sm text-ink-muted">
-            No sessions yet — convert a file and it&apos;ll be listed here.
-          </p>
-        ) : (
+      {sessions.length === 0 ? (
+        <EmptyState
+          title="No sessions yet"
+          action={
+            <ButtonLink href="/convert" prefetch={false}>
+              Convert a file
+            </ButtonLink>
+          }
+        >
+          Convert a file and its session will be listed here.
+        </EmptyState>
+      ) : (
+        <Card>
           <SessionList sessions={sessions} />
-        )}
-      </section>
+        </Card>
+      )}
     </WorkspaceShell>
   );
 }

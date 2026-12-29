@@ -1,8 +1,7 @@
 import Link from "next/link";
-import { ChevronRight, Layers } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import type { SessionSummary } from "@/lib/convertSessions";
 import { relativeTime } from "@/lib/dashboard/stats";
-import { cn } from "@/lib/utils";
 
 function sessionTitle(s: SessionSummary): string {
   if (!s.firstFilename) return "Untitled session";
@@ -10,36 +9,24 @@ function sessionTitle(s: SessionSummary): string {
 }
 
 /** Links to /convert/{id} for each session — used on the convert page and /convert/sessions. */
-export default function SessionList({
-  sessions,
-  compact = false,
-}: {
-  sessions: SessionSummary[];
-  compact?: boolean;
-}) {
+export default function SessionList({ sessions }: { sessions: SessionSummary[] }) {
   return (
-    <ul className={cn("divide-y divide-line", compact ? "mt-4" : "")}>
+    <ul className="-mx-2 -my-1">
       {sessions.map((s) => (
         <li key={s.id}>
           <Link
             href={`/convert/${s.id}`}
-            className={cn(
-              "group flex items-center gap-3 transition",
-              compact ? "py-2.5" : "rounded-xl px-3 py-3 hover:bg-surface"
-            )}
+            className="flex min-h-14 items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-hover"
           >
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-surface text-ink-muted">
-              <Layers className="h-4 w-4" strokeWidth={1.8} />
-            </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm text-ink group-hover:underline">{sessionTitle(s)}</p>
-              <p className="text-xs text-ink-muted">
+              <p className="truncate text-[15px] font-medium text-ink">{sessionTitle(s)}</p>
+              <p className="text-sm text-ink-muted">
                 {s.attempts} {s.attempts === 1 ? "conversion" : "conversions"}
-                {s.completed < s.attempts ? ` · ${s.attempts - s.completed} failed` : ""} ·{" "}
+                {s.completed < s.attempts ? `, ${s.attempts - s.completed} not completed` : ""} ·{" "}
                 {relativeTime(s.updatedAt)}
               </p>
             </div>
-            <ChevronRight className="h-4 w-4 shrink-0 text-ink-muted" strokeWidth={1.8} />
+            <ChevronRight className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
           </Link>
         </li>
       ))}

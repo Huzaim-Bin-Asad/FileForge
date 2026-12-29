@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { formatBytes } from "@/lib/dashboard/stats";
 import type { Bucket } from "@/lib/dashboard/range";
-import { cn } from "@/lib/utils";
+import Segmented from "@/components/ui/Segmented";
 
 interface Point {
   key: string;
@@ -15,12 +15,12 @@ interface Point {
 type Metric = "count" | "bytes";
 
 const HEIGHT = 260;
-const MARGIN = { top: 12, right: 8, bottom: 28, left: 44 };
-const TOOLTIP_W = 168;
+const MARGIN = { top: 12, right: 8, bottom: 28, left: 52 };
+const TOOLTIP_W = 176;
 
 const METRICS: { key: Metric; label: string }[] = [
-  { key: "count", label: "Conversions" },
-  { key: "bytes", label: "Data processed" },
+  { key: "count", label: "Files" },
+  { key: "bytes", label: "Data" },
 ];
 
 /** Round the top of the axis up to a 1/2/5 × 10ⁿ step so gridlines land on tidy values. */
@@ -81,35 +81,15 @@ export default function VolumeChart({ series, bucket }: { series: Point[]; bucke
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-sm font-semibold text-ink">Volume over time</p>
-          <p className="text-xs text-ink-muted">
-            {metric === "count" ? "Conversions" : "Data processed"} per {bucket}
-          </p>
-        </div>
-        <div
-          role="radiogroup"
-          aria-label="Chart metric"
-          className="inline-flex rounded-lg border border-line bg-surface p-0.5"
-        >
-          {METRICS.map((m) => (
-            <button
-              key={m.key}
-              type="button"
-              role="radio"
-              aria-checked={metric === m.key}
-              onClick={() => setMetric(m.key)}
-              className={cn(
-                "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-                metric === m.key
-                  ? "bg-surface-elevated text-ink shadow-sm"
-                  : "text-ink-muted hover:text-ink"
-              )}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
+        <h2 className="text-base font-semibold text-ink">
+          {metric === "count" ? "Conversions" : "Data converted"} per {bucket}
+        </h2>
+        <Segmented
+          label="Chart metric"
+          value={metric}
+          options={METRICS.map((m) => ({ value: m.key, label: m.label }))}
+          onChange={setMetric}
+        />
       </div>
 
       <div ref={wrapRef} className="relative mt-4">
@@ -117,7 +97,7 @@ export default function VolumeChart({ series, bucket }: { series: Point[]; bucke
           width={width}
           height={HEIGHT}
           role="group"
-          aria-label={`${metric === "count" ? "Conversions" : "Data processed"} per ${bucket}`}
+          aria-label={`${metric === "count" ? "Conversions" : "Data converted"} per ${bucket}`}
           onPointerLeave={() => setHover(null)}
           className="block overflow-visible"
         >
@@ -136,7 +116,7 @@ export default function VolumeChart({ series, bucket }: { series: Point[]; bucke
                 y={yFor(v)}
                 textAnchor="end"
                 dominantBaseline="middle"
-                className="fill-ink-muted text-[10px]"
+                className="fill-ink-muted text-xs"
               >
                 {formatValue(metric, v)}
               </text>
@@ -170,7 +150,7 @@ export default function VolumeChart({ series, bucket }: { series: Point[]; bucke
                     x={cx}
                     y={HEIGHT - 8}
                     textAnchor="middle"
-                    className="fill-ink-muted text-[10px]"
+                    className="fill-ink-muted text-xs"
                   >
                     {shortLabel(p)}
                   </text>
@@ -188,7 +168,7 @@ export default function VolumeChart({ series, bucket }: { series: Point[]; bucke
                   onPointerMove={() => setHover(i)}
                   onFocus={() => setHover(i)}
                   onBlur={() => setHover(null)}
-                  className="outline-none"
+                  className="focus-visible:-outline-offset-2"
                 />
               </g>
             );
@@ -205,14 +185,14 @@ export default function VolumeChart({ series, bucket }: { series: Point[]; bucke
 
         {active ? (
           <div
-            className="pointer-events-none absolute z-10 rounded-xl border border-line bg-surface-elevated px-3 py-2 shadow-lg"
+            className="pointer-events-none absolute z-10 rounded-lg border border-line-strong bg-surface-elevated px-3 py-2 shadow-lg"
             style={{
               left: tooltipLeft,
-              top: Math.max(0, yFor(active[metric]) - 76),
+              top: Math.max(0, yFor(active[metric]) - 92),
               width: TOOLTIP_W,
             }}
           >
-            <p className="text-[11px] text-ink-muted">{active.label}</p>
+            <p className="text-sm text-ink-muted">{active.label}</p>
             <div className="mt-1 flex items-center gap-2">
               <span className="h-0.5 w-3 shrink-0 rounded bg-ember" aria-hidden="true" />
               <p className="text-sm font-semibold text-ink">
@@ -222,22 +202,22 @@ export default function VolumeChart({ series, bucket }: { series: Point[]; bucke
                 </span>
               </p>
             </div>
-            <p className="mt-0.5 pl-5 text-xs text-ink-muted">
+            <p className="mt-0.5 pl-5 text-sm text-ink-muted">
               {formatBytes(Math.round(active.bytes))}
             </p>
           </div>
         ) : null}
       </div>
 
-      <details className="mt-3 text-xs text-ink-muted">
-        <summary className="cursor-pointer select-none hover:text-ink">View as table</summary>
+      <details className="mt-3 text-sm text-ink-muted">
+        <summary className="inline-flex min-h-8 items-center underline underline-offset-3 hover:text-ink">View as table</summary>
         <div className="mt-2 max-h-56 overflow-auto rounded-lg border border-line">
           <table className="w-full text-left">
             <thead className="sticky top-0 bg-surface text-ink">
               <tr>
-                <th className="px-3 py-1.5 font-medium">Period</th>
-                <th className="px-3 py-1.5 text-right font-medium">Conversions</th>
-                <th className="px-3 py-1.5 text-right font-medium">Data</th>
+                <th scope="col" className="px-3 py-1.5 font-medium">Period</th>
+                <th scope="col" className="px-3 py-1.5 text-right font-medium">Conversions</th>
+                <th scope="col" className="px-3 py-1.5 text-right font-medium">Data</th>
               </tr>
             </thead>
             <tbody>

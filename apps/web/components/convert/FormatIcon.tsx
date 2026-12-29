@@ -1,61 +1,69 @@
-import Image from "next/image";
-import { File } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { FORMAT_NAMES } from "@/lib/tools";
 
-const SIZES = { xs: 20, sm: 28, lg: 56 } as const;
-
-/** Matches the 8 extensions in lib/converters/catalog.ts — one icon per format, in public/file_icons. */
-const LABELS: Record<string, string> = {
-  pdf: "PDF",
-  docx: "Word",
-  xlsx: "Excel",
-  pptx: "PowerPoint",
-  md: "Markdown",
-  html: "HTML",
-  txt: "Text",
-  epub: "EPUB",
+const COLORS: Record<string, string> = {
+  pdf: "var(--fmt-pdf)",
+  docx: "var(--fmt-docx)",
+  xlsx: "var(--fmt-xlsx)",
+  pptx: "var(--fmt-pptx)",
+  md: "var(--fmt-md)",
+  html: "var(--fmt-html)",
+  txt: "var(--fmt-txt)",
+  epub: "var(--fmt-epub)",
 };
 
-/**
- * A format's real icon (public/file_icons/{ext}.png), keyed by extension.
- * Falls back to a plain glyph for any extension that isn't one of the 8
- * FileForge actually converts — shouldn't happen in practice, since every
- * caller passes an already-normalized, catalog-known extension.
- */
-export default function FormatIcon({
-  ext,
-  size = "sm",
-  className,
-}: {
-  ext: string;
-  size?: keyof typeof SIZES;
-  className?: string;
-}) {
-  const px = SIZES[size];
-  const label = LABELS[ext] ?? ext.toUpperCase();
+const colorFor = (ext: string) => COLORS[ext] ?? "var(--fmt-txt)";
 
-  if (!(ext in LABELS)) {
-    return (
-      <div
-        className={cn(
-          "flex shrink-0 items-center justify-center rounded-md bg-surface text-ink-muted",
-          className
-        )}
-        style={{ width: px, height: px }}
-        title={label}
-      >
-        <File className="h-1/2 w-1/2" strokeWidth={1.8} />
-      </div>
-    );
-  }
-
+/** The file type as a small colored label. The extension is real text, so color is never the only cue. */
+export function FormatTag({ ext, className }: { ext: string; className?: string }) {
   return (
-    <Image
-      src={`/file_icons/${ext}.png`}
-      alt={`${label} file`}
-      width={px}
-      height={px}
-      className={cn("shrink-0 object-contain", className)}
-    />
+    <span
+      style={{ backgroundColor: colorFor(ext) }}
+      className={cn(
+        "type-narrow inline-grid h-5.5 w-10 shrink-0 place-items-center rounded-[3px] text-xs font-bold tracking-wide text-white uppercase",
+        className
+      )}
+    >
+      {ext.slice(0, 5)}
+    </span>
+  );
+}
+
+/** "PDF → DOCX" as a pair of tags. */
+export function FormatPair({ from, to, className }: { from: string; to: string; className?: string }) {
+  return (
+    <span className={cn("inline-flex shrink-0 items-center gap-1.5", className)}>
+      <FormatTag ext={from} />
+      <svg viewBox="0 0 12 8" className="h-2 w-3 text-ink-muted" aria-label="to" role="img">
+        <path d="M0 4h10M7 1l3 3-3 3" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      </svg>
+      <FormatTag ext={to} />
+    </span>
+  );
+}
+
+/** A folded-corner sheet in the format's color, for places with room to show one. */
+export default function FormatIcon({ ext, className }: { ext: string; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 40 50"
+      className={cn("h-14 w-auto shrink-0", className)}
+      role="img"
+      aria-label={`${FORMAT_NAMES[ext] ?? ext.toUpperCase()} file`}
+    >
+      <path d="M4 0h23l13 13v33a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4Z" fill={colorFor(ext)} />
+      <path d="M27 0l13 13H30a3 3 0 0 1-3-3V0Z" fill="#fff" fillOpacity=".45" />
+      <text
+        x="20"
+        y="38"
+        textAnchor="middle"
+        fill="#fff"
+        fontSize="13.5"
+        fontWeight="700"
+        className="type-narrow"
+      >
+        {ext.slice(0, 5).toUpperCase()}
+      </text>
+    </svg>
   );
 }
