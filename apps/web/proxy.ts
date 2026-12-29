@@ -13,6 +13,10 @@ import { generateOpaqueTokenEdge, hashTokenEdge } from "@/lib/auth/edgeCrypto";
 
 export const config = {
   matcher: [
+    "/",
+    "/tools/:path*",
+    "/docs",
+    "/file-handling",
     "/dashboard/:path*",
     "/history/:path*",
     "/collections/:path*",
@@ -21,8 +25,14 @@ export const config = {
     "/api-keys/:path*",
     "/api/history/:path*",
     "/api/account/:path*",
+    "/api/collections/:path*",
+    "/api/conversions/:path*",
+    "/api/keys/:path*",
   ],
 };
+
+/** Pages anyone can open. They are matched only so a signed-in visitor stays signed in. */
+const PUBLIC_PATH = /^\/($|tools(\/|$)|docs$|file-handling$)/;
 
 const cookieOptions = {
   httpOnly: true,
@@ -105,6 +115,8 @@ export async function proxy(request: NextRequest) {
     });
     return res;
   }
+
+  if (PUBLIC_PATH.test(request.nextUrl.pathname)) return NextResponse.next();
 
   if (request.nextUrl.pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "Not authenticated." }, { status: 401 });

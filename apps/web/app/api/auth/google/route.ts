@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isInternalPath } from "@/lib/internalPath";
 import {
   GOOGLE_OAUTH_NEXT_COOKIE,
   GOOGLE_OAUTH_STATE_COOKIE,
@@ -27,7 +28,7 @@ export async function GET(req: NextRequest) {
   }
 
   const next = req.nextUrl.searchParams.get("next");
-  const safeNext = next && next.startsWith("/") ? next : "/dashboard";
+  const safeNext = isInternalPath(next) ? next : "/dashboard";
 
   const response = NextResponse.redirect(authUrl);
   const cookieOptions = {

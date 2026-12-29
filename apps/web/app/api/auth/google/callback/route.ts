@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isInternalPath } from "@/lib/internalPath";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { users } from "@/lib/db/schema";
@@ -111,7 +112,7 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const destination = nextPath.startsWith("/") ? nextPath : "/dashboard";
+    const destination = isInternalPath(nextPath) ? nextPath : "/dashboard";
 
     // Google gets someone past the *first* factor, same as a password does
     // — an account with 2FA enabled still needs its second one, so this
