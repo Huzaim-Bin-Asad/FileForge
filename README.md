@@ -1,21 +1,23 @@
 # FileForge
 
-FileForge is a file conversion tool for everyday document formats — PDF, Word, Markdown, HTML, and plain text — built as a fast, no-frills web app.
+FileForge is a file conversion tool for everyday document formats — PDF, Word, Excel, PowerPoint, EPUB, Markdown, HTML, and plain text — built as a fast, no-frills web app.
 
 Drop in a file, pick a target format, and get a converted copy back. Conversions currently run in-app (no third-party upload service), which keeps things quick and keeps your files private.
 
 ## Supported conversions
 
-| Conversion         | Status         |
-| ------------------ | -------------- |
-| PDF ↔ HTML         | ✅ Supported   |
-| PDF ↔ Markdown     | ✅ Supported   |
-| Word ↔ Markdown    | ✅ Supported   |
-| TXT ↔ PDF          | ✅ Supported   |
-| PDF ↔ Word         | ✅ Supported   |
-| PDF ↔ Excel        | ✅ Supported   |
-| PDF ↔ PowerPoint   | ✅ Supported   |
-| EPUB ↔ PDF         | 🚧 Planned     |
+| Conversion       | Directions |
+| ---------------- | ---------- |
+| PDF ↔ Word       | Both       |
+| PDF ↔ Excel      | Both       |
+| PDF ↔ PowerPoint | Both       |
+| PDF ↔ EPUB       | Both       |
+| PDF ↔ HTML       | Both       |
+| PDF ↔ Markdown   | Both       |
+| PDF ↔ Text       | Both       |
+| Word ↔ Markdown  | Both       |
+
+Files can be up to 4 MB. Text and basic structure carry over; page layout, images and scanned pages do not. Each converter's page under `/tools` says what to expect.
 
 ## Project structure
 
@@ -23,20 +25,14 @@ This is a [Turborepo](https://turborepo.dev/) monorepo managed with pnpm workspa
 
 ```
 apps/
-  web/       Next.js app — the FileForge frontend and conversion API routes
-  api/       (scaffolded, not yet implemented)
-  worker/    (scaffolded, not yet implemented)
+  web/                 Next.js app: site, workspace, API and converters
 packages/
-  converters/         (scaffolded, not yet implemented)
-  sdk/                (scaffolded, not yet implemented)
-  shared/             (scaffolded, not yet implemented)
-  types/               (scaffolded, not yet implemented)
   ui/                  shared React component library
   eslint-config/       shared ESLint configs
   typescript-config/   shared tsconfig presets
 ```
 
-The `web` app is where the working product lives today — file conversion logic is in `apps/web/lib/converters`, and the UI in `apps/web/components/converter-section`. The other apps and packages are placeholders for splitting out a dedicated API, background worker, and shared conversion/SDK logic as the project grows.
+Converters are in `apps/web/lib/converters`, and the converter UI is in `apps/web/components/convert`. See [STATUS.md](apps/web/STATUS.md) for open work and [DEPLOYMENT.md](apps/web/DEPLOYMENT.md) for environment variables and deployment.
 
 ## Getting started
 
@@ -70,4 +66,4 @@ pnpm format        # format the codebase with Prettier
 
 ## Contributing
 
-This project is under active development — expect rough edges and unimplemented conversions. Issues and PRs are welcome.
+This project is under active development — expect rough edges. Issues and PRs are welcome.

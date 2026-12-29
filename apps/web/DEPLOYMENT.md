@@ -112,12 +112,12 @@ project:
   own OIDC, provisioned automatically on deploy, the same as other
   Vercel-managed integrations.
 - The consumer's `maxDuration` (300s, in `app/api/queues/process-conversion/route.ts`)
-  is the ceiling for one conversion attempt. See the Phase 4 report for
-  which converters can realistically approach that on Hobby, and why very
+  is the ceiling for one conversion attempt. See [STATUS.md](./STATUS.md)
+  for which converters can realistically approach that on Hobby, and why very
   large files may need Pro's higher duration limit.
 - `reclaimStaleJobs` (`lib/jobProcessor.ts`) recovers a job stuck
   "processing" if its queue message is ever lost outright — it isn't wired
-  to a cron job yet; see the Phase 4 report before deciding whether/how to
+  to a cron job yet; see [STATUS.md](./STATUS.md) before deciding whether/how to
   schedule it.
 
 ## Post-deploy checklist
