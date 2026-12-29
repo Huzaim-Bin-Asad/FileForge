@@ -2,7 +2,7 @@
 
 The working product is the Next.js app in `apps/web`. This file is the phase record the code comments call "the Phase 4 report." Deployment steps live in [DEPLOYMENT.md](./DEPLOYMENT.md).
 
-**Current phase: Phase 4 is built, and its leftovers are still open.** There is no Phase 5 in the repo. The next real product gap after those leftovers is billing.
+**Current phase: Phase 4 is built, and its leftovers are still open.** There is no Phase 5 in the repo.
 
 The repo only numbers Phase 3 and Phase 4. Everything before that shipped without a phase label.
 
@@ -12,7 +12,7 @@ The repo only numbers Phase 3 and Phase 4. Everything before that shipped withou
 | --- | --- | --- |
 | Unlabeled foundation | In-app converter, accounts, history, collections, dashboard, API keys | Shipped in `apps/web` |
 | Phase 3 | Private Vercel Blob for conversion files, with a Postgres `bytea` fallback when Blob is unset | Shipped |
-| Phase 4 | `POST /api/v1/convert` is asynchronous via Vercel Queues | Shipped in code; two recovery jobs are not scheduled; billing is still missing |
+| Phase 4 | `POST /api/v1/convert` is asynchronous via Vercel Queues | Shipped in code; two recovery jobs are not scheduled |
 
 ## Phase 3 — Blob storage
 
@@ -56,7 +56,7 @@ These are open. They are not bugs in the Phase 4 path itself.
 
 1. **Stale-job reclaim is not on a schedule.** `reclaimStaleJobs` is unused outside its own file.
 2. **Orphan Blob sweep is not on a schedule.** `cleanupOrphanedBlobs` is unused outside its own file.
-3. **No billing processor.** Profile → Usage & Billing shows a Pro plan at $20/mo. `UpgradeButton` only toasts "Billing isn't live yet." Usage is metered (`lib/usage.ts`); the "billing period" is the calendar month.
+3. **No plans or billing.** Everything is free and the site shows no pricing. Usage is metered (`lib/usage.ts`) and shown per calendar month in Settings → Usage.
 4. **No webhooks.** Job status is poll-only (`GET /api/v1/jobs/:id`). The site no longer advertises them.
 5. **No caller-supplied idempotency key on `POST /api/v1/convert`.** Idempotency today is internal (queue message key, usage-event unique index), not an `Idempotency-Key` header. The site no longer advertises one.
 6. **Email and rate limits degrade quietly when unset.** Without SMTP, mail is logged (and thrown only in production — see `lib/email.ts`). Without Upstash, `checkRateLimit` skips the limit. Guesses at 2FA codes, settings passwords and emailed codes are also limited per account in Postgres (`lib/auth/attempts.ts`), which is always on; the first login step (email and password) is not. Both are called out in DEPLOYMENT.md.

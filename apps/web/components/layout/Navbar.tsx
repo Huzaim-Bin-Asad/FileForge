@@ -7,7 +7,6 @@ import { Menu as MenuIcon, X } from "lucide-react";
 import Logo from "@/components/layout/Logo";
 import { useLogout } from "@/components/layout/useLogout";
 import { ButtonLink, IconButton } from "@/components/ui/Button";
-import { homeSection } from "@/lib/siteLinks";
 
 const linkClass =
   "inline-flex min-h-10 items-center rounded-lg px-3 text-[15px] font-medium text-ink-muted transition-colors hover:bg-hover hover:text-ink aria-[current=page]:text-ink";
@@ -20,7 +19,6 @@ export default function Navbar({ signedIn }: { signedIn: boolean }) {
 
   const links = [
     { label: "All conversions", href: "/tools" },
-    { label: "Pricing", href: homeSection("pricing", signedIn) },
     { label: "Your files", href: "/file-handling" },
     { label: "API", href: "/docs" },
   ];

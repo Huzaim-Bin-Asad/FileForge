@@ -24,7 +24,6 @@ import AvatarUpload from "@/components/settings/AvatarUpload";
 import EmailChangeForm from "@/components/settings/EmailChangeForm";
 import TwoFactorSettings from "@/components/settings/TwoFactorSettings";
 import AppearanceSettings from "@/components/settings/AppearanceSettings";
-import UpgradeButton from "@/components/settings/UpgradeButton";
 import WorkspaceShell from "@/components/workspace/WorkspaceShell";
 import { cn } from "@/lib/utils";
 
@@ -35,7 +34,7 @@ export const metadata = {
 const TABS = [
   { key: "profile", label: "Profile" },
   { key: "security", label: "Security" },
-  { key: "billing", label: "Usage and plan" },
+  { key: "usage", label: "Usage" },
   { key: "appearance", label: "Appearance" },
   { key: "danger", label: "Close account" },
 ] as const;
@@ -168,7 +167,7 @@ export default async function ProfilePage({
           </>
         )}
 
-        {tab === "billing" && <UsageBillingTab userId={user.id} />}
+        {tab === "usage" && <UsageTab userId={user.id} />}
 
         {tab === "appearance" && (
           <Card>
@@ -228,7 +227,7 @@ function formatSessionRange({ start, end }: UsageSession): string {
   return `${day(end)}, ${startLabel} – ${endLabel}`;
 }
 
-async function UsageBillingTab({ userId }: { userId: string }) {
+async function UsageTab({ userId }: { userId: string }) {
   const [{ periodEnd, usage }, events] = await Promise.all([
     getCurrentBillingPeriodUsage(userId),
     listRecentUsageEvents(userId, ACTIVITY_EVENT_LIMIT),
@@ -241,36 +240,11 @@ async function UsageBillingTab({ userId }: { userId: string }) {
   return (
     <div className="flex flex-col gap-10">
       <div>
-        <h2 className="mb-3 text-lg font-semibold text-ink">Plan</h2>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Card>
-            <h3 className="font-semibold text-ink">Free</h3>
-            <p className="mt-1 text-2xl font-bold text-ink">$0</p>
-            <p className="mt-2 text-sm text-ink-muted">
-              Your current plan. Usage counts restart on{" "}
-              {periodEnd.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })}.
-            </p>
-          </Card>
-          {/*
-            No billing processor exists yet — this is a deliberately
-            placeholder card, built ahead of the real thing at the user's
-            explicit request. It must never claim a purchase succeeded.
-          */}
-          <Card>
-            <h3 className="font-semibold text-ink">Pro, coming later</h3>
-            <p className="mt-1 text-2xl font-bold text-ink">
-              $20 <span className="text-base font-normal text-ink-muted">a month</span>
-            </p>
-            <p className="mt-2 text-sm text-ink-muted">Higher limits and priority processing.</p>
-            <UpgradeButton />
-          </Card>
-        </div>
-      </div>
-
-      <div>
-        <div className="mb-3 flex items-baseline justify-between gap-2">
-          <h2 className="text-lg font-semibold text-ink">Usage this month</h2>
-        </div>
+        <h2 className="text-lg font-semibold text-ink">Usage this month</h2>
+        <p className="mt-1 mb-3 text-[15px] text-ink-muted">
+          Counts restart on{" "}
+          {periodEnd.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })}.
+        </p>
         <Card className="p-0 sm:p-0">
           <StatRow
             stats={[

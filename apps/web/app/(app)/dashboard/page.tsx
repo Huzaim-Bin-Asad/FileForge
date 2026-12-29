@@ -120,7 +120,7 @@ export default async function DashboardPage({
           This calendar month: {usage.file_processed.amount.toLocaleString("en-US")} files,{" "}
           {usage.api_request.amount.toLocaleString("en-US")} API requests,{" "}
           {formatBytes(usage.bandwidth.amount)} transferred.{" "}
-          <TextLink href="/profile?tab=billing">See usage</TextLink>
+          <TextLink href="/profile?tab=usage">See usage</TextLink>
         </p>
       </div>
     </WorkspaceShell>

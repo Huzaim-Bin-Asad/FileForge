@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 import QuickConvert from "@/components/convert/QuickConvert";
 import CodeBlock from "@/components/site/CodeBlock";
 import Faq from "@/components/site/Faq";
-import Plans from "@/components/site/Plans";
 import { Section } from "@/components/site/Section";
 import ToolDirectory from "@/components/site/ToolDirectory";
 import { ButtonLink } from "@/components/ui/Button";
@@ -19,14 +18,8 @@ export default async function Home({
   const { view } = await searchParams;
 
   // A signed-in visit to bare "/" (typed in, or the logo) goes to the
-  // dashboard instead of the landing page — see the auth-flow fix this
-  // came from. But a `#pricing`-style hash is never sent to the server at
-  // all, so a link meant to show a signed-in user one specific section
-  // (e.g. Settings → Billing → "See what's planned") would otherwise be
-  // indistinguishable from that cold visit and get redirected away before
-  // the browser ever gets a chance to scroll to it. `?view=marketing` is
-  // that link's way of saying "this one's deliberate" — any internal link
-  // that wants a signed-in user to actually see this page adds it.
+  // dashboard instead of the landing page. `?view=marketing` says the visit
+  // is deliberate and shows the page anyway.
   if (user && view !== "marketing") {
     redirect("/dashboard");
   }
@@ -57,14 +50,6 @@ export default async function Home({
         intro="Converters often promise a perfect copy. Here is what actually comes out."
       >
         <ToolDirectory headingLevel="h3" />
-      </Section>
-
-      <Section
-        id="pricing"
-        title="Free, with or without an account"
-        intro="The converter is the same either way. An account remembers your files."
-      >
-        <Plans signedIn={signedIn} />
       </Section>
 
       <Section

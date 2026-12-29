@@ -1,6 +1,5 @@
 import Link from "next/link";
 import Logo from "@/components/layout/Logo";
-import { homeSection } from "@/lib/siteLinks";
 import { TOOLS, toolName, type Tool } from "@/lib/tools";
 
 const toolLink = (t: Tool) => ({ label: toolName(t), href: `/tools/${t.slug}` });
@@ -13,7 +12,6 @@ export default function Footer({ signedIn }: { signedIn: boolean }) {
       title: "FileForge",
       links: [
         { label: "All conversions", href: "/tools" },
-        { label: "Pricing", href: homeSection("pricing", signedIn) },
         { label: "What happens to your files", href: "/file-handling" },
         { label: "API documentation", href: "/docs" },
         ...(signedIn
