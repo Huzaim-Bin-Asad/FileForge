@@ -1,4 +1,5 @@
 import "server-only";
+import { CONVERSION_FAILED_MESSAGE } from "@/lib/apiError";
 import { and, desc, eq, ne, sql } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { conversions, convertSessions, jobs, type JobStatus } from "@/lib/db/schema";
@@ -76,6 +77,7 @@ export async function getSessionAttempts(
       type: jobs.type,
       status: jobs.status,
       stale: sql<boolean>`${jobs.status} in ('queued', 'processing') and ${jobs.createdAt} < now() - ${STALE_AFTER}`,
+      errorCode: jobs.errorCode,
       errorMessage: jobs.errorMessage,
       conversionId: conversions.id,
       createdAt: jobs.createdAt,
@@ -91,7 +93,8 @@ export async function getSessionAttempts(
     targetLabel: getTargetLabel(r.type, r.filename),
     status: r.status,
     stale: r.stale,
-    errorMessage: r.errorMessage,
+    // The stored text for an unexpected throw is a library's own wording.
+    errorMessage: r.errorCode === "conversion_failed" ? CONVERSION_FAILED_MESSAGE : r.errorMessage,
     conversionId: r.conversionId,
     createdAt: r.createdAt,
   }));

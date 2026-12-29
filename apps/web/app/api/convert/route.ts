@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { runConversion, ConversionError } from "@/lib/conversions";
 import { getJobIdForError } from "@/lib/jobs";
-import { getSessionUser } from "@/lib/auth/session";
+import { getSessionUser, rotateSession } from "@/lib/auth/session";
 import { claimSession, isSessionId } from "@/lib/convertSessions";
+import { attachmentDisposition } from "@/lib/contentDisposition";
+import { CONVERSION_FAILED_MESSAGE } from "@/lib/apiError";
+import { checkRateLimit } from "@/lib/rateLimit";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/uploadLimits";
 
 export const runtime = "nodejs";
@@ -15,6 +18,21 @@ export async function POST(req: NextRequest) {
       { error: `That file is too large. FileForge accepts files up to ${MAX_UPLOAD_LABEL}.` },
       { status: 413 }
     );
+  }
+
+  // The converter on the public pages needs no account, so guests are limited
+  // by IP. An expired access token is renewed here first, or someone who is
+  // still signed in would be treated as a guest and lose the saved copy.
+  let user = await getSessionUser();
+  if (!user && (await rotateSession())) user = await getSessionUser();
+  if (!user) {
+    const rate = await checkRateLimit(req, "guest-convert", { limit: 20, windowSeconds: 60 });
+    if (!rate.success) {
+      return NextResponse.json(
+        { error: "Too many conversions in a row. Wait a minute and try again." },
+        { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } }
+      );
+    }
   }
 
   const formData = await req.formData();
@@ -39,18 +57,23 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid session." }, { status: 400 });
   }
 
+  // Only the signed-in converter sends a session. Without this, an expired
+  // access token would quietly turn it into a guest conversion that never
+  // reaches history; a 401 lets the client refresh and retry.
+  if (sessionId && !user) {
+    return NextResponse.json({ error: "Your session expired. Log in again." }, { status: 401 });
+  }
+
   const inputBuffer = Buffer.from(await file.arrayBuffer());
 
   try {
-    const user = await getSessionUser();
-    // Anonymous callers have nowhere to record a session, so it's dropped.
     if (user && sessionId && !(await claimSession(user.id, sessionId))) {
       return NextResponse.json({ error: "Session not found." }, { status: 404 });
     }
     const { buffer, filename, mimeType, conversionId, jobId } = await runConversion({
       userId: user?.id ?? null,
       collectionId,
-      sessionId: user ? sessionId : null,
+      sessionId,
       conversionType,
       buffer: inputBuffer,
       filename: file.name,
@@ -59,7 +82,7 @@ export async function POST(req: NextRequest) {
 
     const headers: Record<string, string> = {
       "Content-Type": mimeType,
-      "Content-Disposition": `attachment; filename="${filename}"`,
+      "Content-Disposition": attachmentDisposition(filename),
     };
     if (conversionId) headers["X-Conversion-Id"] = conversionId;
     if (jobId) headers["X-Job-Id"] = jobId;
@@ -76,7 +99,7 @@ export async function POST(req: NextRequest) {
     }
     console.error(err);
     return NextResponse.json(
-      { error: "Conversion failed." },
+      { error: CONVERSION_FAILED_MESSAGE },
       { status: 500, headers: errorHeaders }
     );
   }
