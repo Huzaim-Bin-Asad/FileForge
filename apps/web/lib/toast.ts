@@ -15,9 +15,17 @@ export interface ToastItem {
   message: string;
 }
 
-const DEFAULT_DURATION_MS = 2000;
+const DEFAULT_DURATION_MS = 4000;
 
-let toasts: ToastItem[] = [];
+/**
+ * useSyncExternalStore compares snapshots with Object.is. A fresh `[]` from
+ * getServerSnapshot on every call looks like a change, so React re-renders
+ * forever (and Toaster's render-time setState then hits "too many re-renders").
+ * One cached empty list is the server snapshot and the idle client snapshot.
+ */
+const EMPTY_TOASTS: ToastItem[] = [];
+
+let toasts: ToastItem[] = EMPTY_TOASTS;
 let nextId = 1;
 const listeners = new Set<() => void>();
 
@@ -36,11 +44,12 @@ export function getSnapshot(): ToastItem[] {
 
 /** SSR renders no toasts — there's nothing to show before the client hydrates. */
 export function getServerSnapshot(): ToastItem[] {
-  return [];
+  return EMPTY_TOASTS;
 }
 
 export function dismissToast(id: number) {
-  toasts = toasts.filter((t) => t.id !== id);
+  const next = toasts.filter((t) => t.id !== id);
+  toasts = next.length === 0 ? EMPTY_TOASTS : next;
   emit();
 }
 

@@ -8,9 +8,9 @@
  * mapped onto this app's own existing tokens rather than a separate
  * generic set:
  *   background -> --surface (and a lightened/darkened --surface-elevated)
- *   accent     -> --ember (and derived --ember-deep / --ember-soft)
+ *   accent     -> --ember (and derived --ember-deep / --ember-soft / --on-ember)
  *   text       -> --ink
- * Every other token (success/danger/steel/etc.) is intentionally left
+ * Every other token (success/danger/line/etc.) is intentionally left
  * alone — recoloring those from three inputs would mean guessing derived
  * hues with no real anchor, more likely to look wrong than right.
  *
@@ -162,7 +162,18 @@ export function randomAppearanceColors(): AppearanceColors {
   return last;
 }
 
-const OVERRIDE_PROPERTIES = ["--surface", "--surface-elevated", "--ember", "--ember-deep", "--ember-soft", "--ink"];
+const OVERRIDE_PROPERTIES = ["--surface", "--surface-elevated", "--ember", "--ember-deep", "--ember-soft", "--on-ember", "--ink"];
+
+const WHITE = "#ffffff";
+const NEAR_BLACK = "#14161a";
+
+/** Label color for an accent-filled button: white where it's readable, near-black on lighter accents. */
+function textOnAccent(accent: string): string {
+  return contrastRatio(WHITE, accent) >= MIN_TEXT_CONTRAST ||
+    contrastRatio(WHITE, accent) >= contrastRatio(NEAR_BLACK, accent)
+    ? WHITE
+    : NEAR_BLACK;
+}
 
 /** Writes (or clears) the three-color override as inline styles on `<html>`. Client-only. */
 export function applyAppearanceColors(colors: AppearanceColors | null): void {
@@ -178,6 +189,7 @@ export function applyAppearanceColors(colors: AppearanceColors | null): void {
   root.style.setProperty("--ember", accent);
   root.style.setProperty("--ember-deep", adjustLightness(accent, -12));
   root.style.setProperty("--ember-soft", adjustLightness(accent, 42));
+  root.style.setProperty("--on-ember", textOnAccent(accent));
   root.style.setProperty("--ink", text);
 }
 
