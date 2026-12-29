@@ -15,12 +15,14 @@ export default async function AppLayout({
   const user = await getSessionUser();
 
   // The lightweight session check above only decodes the access-token
-  // cookie — it doesn't carry the theme columns, so a real (small) query is
-  // needed to apply a saved custom palette from the very first paint.
+  // cookie. It doesn't carry the theme columns, and its email can be up to 15
+  // minutes behind a change, so both come from a small query.
   let colors: AppearanceColors | null = null;
+  let email = user?.email ?? "";
   if (user) {
     const [row] = await db
       .select({
+        email: users.email,
         themeBackground: users.themeBackground,
         themeAccent: users.themeAccent,
         themeText: users.themeText,
@@ -28,6 +30,7 @@ export default async function AppLayout({
       .from(users)
       .where(eq(users.id, user.id))
       .limit(1);
+    if (row) email = row.email;
     if (row?.themeBackground && row.themeAccent && row.themeText) {
       colors = { background: row.themeBackground, accent: row.themeAccent, text: row.themeText };
     }
@@ -44,8 +47,8 @@ export default async function AppLayout({
           >
             Skip to content
           </a>
-          <WorkspaceSidebar email={user.email} />
-          <WorkspaceTopbar email={user.email} />
+          <WorkspaceSidebar email={email} />
+          <WorkspaceTopbar email={email} />
         </>
       ) : null}
       {/* Bottom padding on small screens clears the fixed tab bar. */}

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Shuffle } from "lucide-react";
 import Button from "@/components/ui/Button";
 import Alert from "@/components/ui/Alert";
+import HexField from "@/components/settings/HexField";
 import { toast } from "@/lib/toast";
 import {
   PRESETS,
@@ -12,7 +13,6 @@ import {
   applyThemeMode,
   contrastRatio,
   getStoredThemeMode,
-  isValidHex,
   randomAppearanceColors,
   setThemeMode,
   type AppearanceColors,
@@ -224,7 +224,7 @@ export default function AppearanceSettings({
               <p className="mb-1.5 text-sm font-medium text-ink capitalize" aria-hidden="true">
                 {key}
               </p>
-              <div className="flex items-center gap-2">
+              <div className="flex items-start gap-2">
                 <input
                   type="color"
                   aria-label={`${key} color picker`}
@@ -232,17 +232,10 @@ export default function AppearanceSettings({
                   onChange={(e) => handleCustomChange(key, e.target.value)}
                   className="h-10 w-10 shrink-0 cursor-pointer rounded-lg border border-line bg-transparent p-0.5"
                 />
-                <input
-                  type="text"
-                  aria-label={`${key} hex value`}
+                <HexField
+                  label={`${key} hex value`}
                   value={draftColors?.[key] ?? ""}
-                  onChange={(e) => {
-                    if (e.target.value === "" || isValidHex(e.target.value)) {
-                      handleCustomChange(key, e.target.value);
-                    }
-                  }}
-                  placeholder="#RRGGBB"
-                  className="w-full min-h-10 min-w-0 rounded-lg border border-line-strong bg-surface-elevated px-3 font-mono text-sm text-ink"
+                  onChange={(hex) => handleCustomChange(key, hex)}
                 />
               </div>
             </div>
