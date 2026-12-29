@@ -70,14 +70,19 @@ const WINANSI_FALLBACKS: Record<string, string> = {
  * stand-ins, anything else the font can't encode becomes "?". Without this,
  * pdf-lib throws on the first unencodable character and the whole
  * conversion fails.
+ *
+ * Accents typed as separate characters are joined first, because the font has
+ * "é" but no loose accent. Characters that were never visible (byte-order
+ * marks, zero-width joins, leftover accents) are dropped.
  */
 function toEncodable(text: string, supported: Set<number>): string {
   let out = "";
-  for (const char of text) {
+  for (const char of text.normalize("NFC")) {
     const fallback = WINANSI_FALLBACKS[char];
     if (fallback !== undefined) out += fallback;
     else if (supported.has(char.codePointAt(0)!)) out += char;
-    else out += "?";
+    else if (/\p{Zs}/u.test(char)) out += " ";
+    else if (!/[\p{Cc}\p{Cf}\p{M}]/u.test(char)) out += "?";
   }
   return out;
 }

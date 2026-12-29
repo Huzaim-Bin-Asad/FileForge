@@ -37,8 +37,13 @@ function toResult(
   };
 }
 
+/** Windows editors often start a file with a byte-order mark, which would hide a leading "# ". */
+function decodeText(buffer: Buffer): string {
+  return buffer.toString("utf-8").replace(/^\uFEFF/, "");
+}
+
 export async function txtToPdf(buffer: Buffer, filename: string): Promise<ConversionResult> {
-  const pdfBuffer = await textToPdfBuffer(buffer.toString("utf-8"));
+  const pdfBuffer = await textToPdfBuffer(decodeText(buffer));
   return toResult(pdfBuffer, filename, "pdf");
 }
 
@@ -48,7 +53,7 @@ export async function pdfToTxt(buffer: Buffer, filename: string): Promise<Conver
 }
 
 export async function markdownToPdf(buffer: Buffer, filename: string): Promise<ConversionResult> {
-  const blocks = parseMarkdown(buffer.toString("utf-8"));
+  const blocks = parseMarkdown(decodeText(buffer));
   const pdfBuffer = await renderLinesToPdf(markdownBlocksToRenderLines(blocks));
   return toResult(pdfBuffer, filename, "pdf");
 }
@@ -60,7 +65,7 @@ export async function pdfToMarkdown(buffer: Buffer, filename: string): Promise<C
 }
 
 export async function htmlToPdf(buffer: Buffer, filename: string): Promise<ConversionResult> {
-  const text = htmlToPlainText(buffer.toString("utf-8"));
+  const text = htmlToPlainText(decodeText(buffer));
   const pdfBuffer = await textToPdfBuffer(text);
   return toResult(pdfBuffer, filename, "pdf");
 }
@@ -86,7 +91,7 @@ export async function docxToMarkdown(buffer: Buffer, filename: string): Promise<
 }
 
 export async function markdownToDocx(buffer: Buffer, filename: string): Promise<ConversionResult> {
-  const docxBuffer = await markdownToDocxBuffer(buffer.toString("utf-8"));
+  const docxBuffer = await markdownToDocxBuffer(decodeText(buffer));
   return toResult(docxBuffer, filename, "docx");
 }
 
