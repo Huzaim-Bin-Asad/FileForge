@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ArrowLeftRight,
@@ -43,6 +43,16 @@ const TAB_BAR = [DASHBOARD, HISTORY, CONVERT, COLLECTIONS, SETTINGS];
 
 function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/**
+ * Pulses while its link loads. This stands in for loading.tsx files, which
+ * must not come back to pages that call router.refresh(): on Next 16.2 a
+ * refresh there is sometimes dropped, leaving deleted or edited rows on screen.
+ */
+function NavIcon({ Icon, className }: { Icon: LucideIcon; className: string }) {
+  const { pending } = useLinkStatus();
+  return <Icon className={cn(className, pending && "animate-pulse text-ember")} aria-hidden="true" />;
 }
 
 function Avatar({ email }: { email: string }) {
@@ -140,7 +150,7 @@ export function WorkspaceSidebar({ email }: { email: string }) {
                     active ? "bg-hover font-semibold text-ink" : "font-medium text-ink-muted hover:bg-hover hover:text-ink"
                   )}
                 >
-                  <Icon className={cn("h-5 w-5 shrink-0", active && "text-ember")} aria-hidden="true" />
+                  <NavIcon Icon={Icon} className={cn("h-5 w-5 shrink-0", active && "text-ember")} />
                   {collapsed ? null : label}
                 </Link>
               </li>
@@ -186,7 +196,7 @@ export function WorkspaceTabBar() {
                   active ? "text-ember" : "text-ink-muted"
                 )}
               >
-                <Icon className="h-5.5 w-5.5" aria-hidden="true" />
+                <NavIcon Icon={Icon} className="h-5.5 w-5.5" />
                 {label}
               </Link>
             </li>

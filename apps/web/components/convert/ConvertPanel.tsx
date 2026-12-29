@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Download, Loader2, XCircle } from "lucide-react";
@@ -68,6 +68,17 @@ export default function ConvertPanel({
   );
 
   const busy = attempts.some((a) => a.status === "processing");
+
+  // A conversion this page didn't start (it was reloaded, or another tab is
+  // working) can only finish on the server, so ask until it has.
+  const waitingOnServer = !busy && serverAttempts.some((a) => a.status === "processing");
+  useEffect(() => {
+    if (!waitingOnServer) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") router.refresh();
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [waitingOnServer, router]);
 
   // The server's rows are the record; local entries fill in what it can't
   // show yet. A local entry drops out once its job appears server-side, and
