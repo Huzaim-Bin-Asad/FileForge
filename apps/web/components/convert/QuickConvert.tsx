@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Check, Download } from "lucide-react";
+import { Download } from "lucide-react";
 import Alert from "@/components/ui/Alert";
 import Button from "@/components/ui/Button";
 import FileDropzone, { SelectedFile } from "@/components/convert/FileDropzone";
+import SuccessMark from "@/components/convert/SuccessMark";
 import TargetPicker from "@/components/convert/TargetPicker";
 import { useFileChoice } from "@/components/convert/useFileChoice";
 import { requestConversion, saveBlob } from "@/lib/convert/client";
@@ -69,9 +70,7 @@ export default function QuickConvert({
     >
       {phase.name === "done" ? (
         <div className="py-4">
-          <span className="grid h-11 w-11 place-items-center rounded-full bg-success-soft text-success">
-            <Check className="h-6 w-6" aria-hidden="true" />
-          </span>
+          <SuccessMark />
           <h2 ref={doneRef} tabIndex={-1} className="mt-4 text-xl font-semibold text-ink outline-none">
             Your file is ready
           </h2>
@@ -112,10 +111,17 @@ export default function QuickConvert({
           onFileSelect={pick}
           title={from ? `Drop your ${FORMAT_NAMES[from]} file here` : undefined}
           formats={from ? `Saved as .${from}` : undefined}
+          sheets={from ? [from, from, from] : undefined}
         />
       ) : (
         <div className="flex flex-col gap-6">
-          <SelectedFile file={file} problem={problem} onRemove={() => pick(null)} disabled={working} />
+          <SelectedFile
+            file={file}
+            problem={problem}
+            onRemove={() => pick(null)}
+            disabled={working}
+            convertingTo={working ? target?.targetExt : undefined}
+          />
           {problem ? (
             <Button variant="secondary" onClick={() => pick(null)}>
               Choose another file

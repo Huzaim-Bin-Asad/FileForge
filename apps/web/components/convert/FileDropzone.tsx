@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type DragEvent, type ReactNode } from "react";
+import { useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
 import { Upload, X } from "lucide-react";
 import { iconButtonClass } from "@/components/ui/Button";
 import FormatIcon from "@/components/convert/FormatIcon";
@@ -39,10 +39,19 @@ export function FilePicker({
     if (dropped) onFileSelect(dropped);
   }
 
+  /** Tells the `heat` glow where the pointer is, without re-rendering. */
+  function track(e: MouseEvent<HTMLElement>) {
+    const box = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty("--mx", `${e.clientX - box.left}px`);
+    e.currentTarget.style.setProperty("--my", `${e.clientY - box.top}px`);
+  }
+
   return (
     <label
+      onPointerMove={track}
       onDragOver={(e) => {
         e.preventDefault();
+        track(e);
         setDragging(true);
       }}
       onDragLeave={(e) => {
@@ -77,7 +86,10 @@ export default function FileDropzone({
   accept,
   title = "Drop a file here",
   formats = "PDF, Word, Excel, PowerPoint, EPUB, HTML, Markdown or text",
+  sheets = ["docx", "xlsx", "pdf"],
 }: {
+  /** Extensions of the three sheets shown: left, right, front. */
+  sheets?: [string, string, string];
   onFileSelect: (file: File) => void;
   accept?: string;
   title?: string;
@@ -87,8 +99,13 @@ export default function FileDropzone({
     <FilePicker
       onFileSelect={onFileSelect}
       accept={accept}
-      className="group flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-line-strong px-5 py-12 text-center hover:border-ember data-dragging:border-ember data-dragging:bg-ember-soft sm:py-16"
+      className="heat group flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-line-strong px-5 py-10 text-center hover:border-ember data-dragging:border-ember data-dragging:border-solid data-dragging:bg-ember-soft sm:py-12"
     >
+      <span className="sheet-fan mb-5" aria-hidden="true">
+        {sheets.map((ext, i) => (
+          <FormatIcon key={i} ext={ext} className="h-16" />
+        ))}
+      </span>
       <span className="text-xl font-semibold text-ink">{title}</span>
       <span className="mt-1.5 max-w-xs text-[15px] text-ink-muted">
         {formats}, up to {MAX_UPLOAD_LABEL}
@@ -107,15 +124,28 @@ export function SelectedFile({
   problem,
   onRemove,
   disabled,
+  convertingTo,
 }: {
   file: File;
   problem?: string | null;
   onRemove: () => void;
   disabled?: boolean;
+  /** While converting, the target extension, shown wiping over the sheet. */
+  convertingTo?: string;
 }) {
   return (
     <div className="flex items-center gap-4">
-      <FormatIcon ext={getExtension(file.name) || "?"} />
+      <span className="drop-in relative shrink-0">
+        <FormatIcon ext={getExtension(file.name) || "?"} />
+        {convertingTo ? (
+          <span aria-hidden="true">
+            <span className="morph">
+              <FormatIcon ext={convertingTo} />
+            </span>
+            <span className="morph-line" />
+          </span>
+        ) : null}
+      </span>
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold text-ink" title={file.name}>
           {file.name}

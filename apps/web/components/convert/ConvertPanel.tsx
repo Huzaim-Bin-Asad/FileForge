@@ -140,7 +140,13 @@ export default function ConvertPanel({
           <FileDropzone onFileSelect={select} />
         ) : (
           <div className="flex flex-col gap-6">
-            <SelectedFile file={file} problem={problem} onRemove={() => select(null)} disabled={busy} />
+            <SelectedFile
+              file={file}
+              problem={problem}
+              onRemove={() => select(null)}
+              disabled={busy}
+              convertingTo={busy ? target?.targetExt : undefined}
+            />
             {problem ? (
               <Button variant="secondary" onClick={() => select(null)} className="self-start">
                 Choose another file
@@ -184,7 +190,7 @@ export default function ConvertPanel({
             <CardHeader title="This session" />
             <ul className="-my-2 divide-y divide-line">
               {rows.map((a) => (
-                <li key={a.key} className="flex min-h-14 items-center gap-3 py-2">
+                <li key={a.key} className="row-in flex min-h-14 items-center gap-3 py-2">
                   {a.status === "processing" ? (
                     <Loader2 className="h-5 w-5 shrink-0 animate-spin text-ember" aria-hidden="true" />
                   ) : a.status === "completed" ? (

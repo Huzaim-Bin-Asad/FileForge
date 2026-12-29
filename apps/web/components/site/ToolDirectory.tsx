@@ -18,7 +18,7 @@ export default function ToolDirectory({ headingLevel = "h2" }: { headingLevel?: 
           <Heading className="pb-3 text-lg font-semibold text-ink">{group.title}</Heading>
           <ul className={group.tools.length === 2 ? "grid gap-x-10 border-t border-line lg:grid-cols-2" : "border-t border-line"}>
             {group.tools.map((t) => (
-              <li key={t.slug} className="border-b border-line">
+              <li key={t.slug} className="unfold-row border-b border-line">
                 <Link
                   href={`/tools/${t.slug}`}
                   prefetch={false}

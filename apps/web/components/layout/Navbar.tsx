@@ -9,7 +9,7 @@ import { useLogout } from "@/components/layout/useLogout";
 import { ButtonLink, IconButton } from "@/components/ui/Button";
 
 const linkClass =
-  "inline-flex min-h-10 items-center rounded-lg px-3 text-[15px] font-medium text-ink-muted transition-colors hover:bg-hover hover:text-ink aria-[current=page]:text-ink";
+  "relative inline-flex min-h-10 items-center rounded-lg px-3 text-[15px] font-medium text-ink-muted transition-colors after:absolute after:inset-x-3 after:bottom-1 after:h-0.5 after:origin-left after:scale-x-0 after:rounded-full after:bg-ember hover:text-ink hover:after:scale-x-100 aria-[current=page]:text-ink aria-[current=page]:after:scale-x-100 motion-safe:after:transition-transform motion-safe:after:duration-250";
 
 export default function Navbar({ signedIn }: { signedIn: boolean }) {
   const pathname = usePathname();
@@ -84,7 +84,7 @@ export default function Navbar({ signedIn }: { signedIn: boolean }) {
         <nav
           id="mobile-menu"
           aria-label="Main"
-          className="absolute inset-x-0 top-full border-b border-line bg-surface px-4 pb-5 md:hidden"
+          className="pop-in absolute inset-x-0 top-full border-b border-line bg-surface px-4 pb-5 md:hidden"
           onClick={(e) => {
             if ((e.target as HTMLElement).closest("a")) setOpen(false);
           }}

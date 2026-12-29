@@ -17,10 +17,10 @@ export function Section({
   return (
     <section id={id} aria-labelledby={`${id}-title`} className={cn("border-t border-line", className)}>
       <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
-        <h2 id={`${id}-title`} className="type-wide max-w-2xl text-3xl leading-tight font-bold text-ink sm:text-4xl">
+        <h2 id={`${id}-title`} className="reveal type-wide max-w-2xl text-3xl leading-tight font-bold text-ink sm:text-4xl">
           {title}
         </h2>
-        {intro ? <p className="mt-4 max-w-2xl text-lg leading-relaxed text-ink-muted">{intro}</p> : null}
+        {intro ? <p className="reveal mt-4 max-w-2xl text-lg leading-relaxed text-ink-muted">{intro}</p> : null}
         <div className="mt-10 sm:mt-12">{children}</div>
       </div>
     </section>

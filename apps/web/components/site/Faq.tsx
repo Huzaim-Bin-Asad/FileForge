@@ -59,11 +59,11 @@ export default function Faq() {
   return (
     <div className="max-w-3xl border-t border-line">
       {FAQS.map((f) => (
-        <details key={f.q} className="group border-b border-line">
+        <details key={f.q} className="smooth-details group border-b border-line">
           <summary className="flex min-h-16 list-none items-center justify-between gap-4 py-4 text-lg font-semibold text-ink [&::-webkit-details-marker]:hidden">
             {f.q}
             <Plus
-              className="h-5 w-5 shrink-0 text-ink-muted transition-transform group-open:rotate-45"
+              className="h-5 w-5 shrink-0 text-ink-muted transition-transform duration-250 motion-reduce:transition-none group-open:rotate-45"
               aria-hidden="true"
             />
           </summary>

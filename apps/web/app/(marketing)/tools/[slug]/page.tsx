@@ -85,7 +85,7 @@ export default async function ToolPage({ params }: Props) {
             <li key={t.slug}>
               <Link
                 href={`/tools/${t.slug}`}
-                className="flex min-h-14 items-center gap-3 rounded-lg border border-line bg-surface-elevated px-3 font-medium text-ink transition-colors hover:border-line-strong hover:bg-hover"
+                className="group flex min-h-14 items-center gap-3 rounded-lg border border-line bg-surface-elevated px-3 font-medium text-ink transition-colors hover:border-line-strong hover:bg-hover"
               >
                 <FormatPair from={t.from} to={t.to} />
                 {toolName(t)}

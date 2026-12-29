@@ -33,11 +33,11 @@ export function FormatTag({ ext, className }: { ext: string; className?: string 
 export function FormatPair({ from, to, className }: { from: string; to: string; className?: string }) {
   return (
     <span className={cn("inline-flex shrink-0 items-center gap-1.5", className)}>
-      <FormatTag ext={from} />
-      <svg viewBox="0 0 12 8" className="h-2 w-3 text-ink-muted" aria-label="to" role="img">
+      <FormatTag ext={from} className="relative z-1" />
+      <svg viewBox="0 0 12 8" className="pair-arrow h-2 w-3 text-ink-muted" aria-label="to" role="img">
         <path d="M0 4h10M7 1l3 3-3 3" fill="none" stroke="currentColor" strokeWidth="1.5" />
       </svg>
-      <FormatTag ext={to} />
+      <FormatTag ext={to} className="pair-to" />
     </span>
   );
 }

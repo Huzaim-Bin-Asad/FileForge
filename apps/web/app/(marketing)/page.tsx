@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import QuickConvert from "@/components/convert/QuickConvert";
 import CodeBlock from "@/components/site/CodeBlock";
 import Faq from "@/components/site/Faq";
+import FormatRibbon from "@/components/site/FormatRibbon";
 import { Section } from "@/components/site/Section";
 import ToolDirectory from "@/components/site/ToolDirectory";
 import { ButtonLink } from "@/components/ui/Button";
@@ -28,11 +29,12 @@ export default async function Home({
 
   return (
     <>
-      <section id="top" className="mx-auto w-full max-w-6xl px-4 pt-10 pb-16 sm:px-6 sm:pt-16 sm:pb-24">
+      <section id="top" className="mx-auto w-full max-w-6xl px-4 pt-10 pb-12 sm:px-6 sm:pt-16 sm:pb-16">
         <div className="grid items-center gap-8 lg:grid-cols-[1fr_1.1fr] lg:gap-14">
           <div>
             <h1 className="type-wide text-[2.5rem] leading-[1.04] font-bold text-ink sm:text-6xl">
-              Drop a document. Get the format you need.
+              <span className="unveil block">Drop a document.</span>{" "}
+              <span className="unveil block [animation-delay:110ms]">Get the format you need.</span>
             </h1>
             <p className="mt-5 max-w-md text-lg leading-relaxed text-ink-muted">
               Move text between PDF, Word, Excel, PowerPoint and more. {signedIn
@@ -43,6 +45,8 @@ export default async function Home({
           <QuickConvert signedIn={signedIn} />
         </div>
       </section>
+
+      <FormatRibbon />
 
       <Section
         id="tools"
@@ -57,7 +61,7 @@ export default async function Home({
         title="Convert files from your own code"
         intro="Send a file, check on the job, download the result. Any language that can make an HTTP request will do."
       >
-        <div className="grid items-start gap-6 lg:grid-cols-[1.4fr_1fr] lg:gap-14">
+        <div className="grid items-start gap-6 lg:grid-cols-[1.4fr_1fr] lg:gap-14 reveal">
           <CodeBlock title="Submit a file" code={apiExamples(getAppUrl()).submit} />
           <div>
             <p className="leading-relaxed text-ink-muted">
