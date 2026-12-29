@@ -32,7 +32,13 @@ export default function StatRow({ stats }: { stats: Stat[] }) {
         >
           <dt className="text-sm text-ink-muted">{s.label}</dt>
           <dd>
-            <span className="mt-1 block text-2xl font-bold text-ink sm:text-3xl">{s.value}</span>
+            <span
+              key={s.value}
+              style={{ animationDelay: `${i * 50}ms` }}
+              className="row-in mt-1 block text-2xl font-bold text-ink sm:text-3xl"
+            >
+              {s.value}
+            </span>
             <span className="mt-1 block text-sm text-ink-muted">
               {s.current !== undefined && s.previous != null ? comparison(s.current, s.previous) : s.hint}
             </span>

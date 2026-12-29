@@ -156,7 +156,7 @@ export default function Dropdown({
           aria-labelledby={`${baseId}-label`}
           aria-activedescendant={options[activeIndex] ? `${baseId}-option-${activeIndex}` : undefined}
           onKeyDown={handleListKeyDown}
-          className="absolute left-0 top-[calc(100%+6px)] z-30 w-max min-w-full max-h-72 overflow-y-auto rounded-xl border border-line bg-surface-elevated p-1.5 shadow-lg outline-none"
+          className="pop-in origin-top absolute left-0 top-[calc(100%+6px)] z-30 w-max min-w-full max-h-72 overflow-y-auto rounded-xl border border-line bg-surface-elevated p-1.5 shadow-lg outline-none"
         >
           {options.map((o, i) => {
             const selected = o.value === value;

@@ -27,7 +27,7 @@ export default function ConversionRow({
 }) {
   const target = FORMAT_NAMES[item.targetFormat] ?? item.targetFormat;
   return (
-    <li className="flex min-h-16 items-center gap-x-4 gap-y-1 py-2.5">
+    <li className="row-in flex min-h-16 items-center gap-x-4 gap-y-1 py-2.5">
       <FormatPair from={item.sourceFormat} to={item.targetFormat} className="hidden sm:inline-flex" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-[15px] font-medium text-ink" title={item.originalFilename}>

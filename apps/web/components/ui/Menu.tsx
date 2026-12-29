@@ -91,9 +91,9 @@ export default function Menu({
       {open ? (
         <div
           className={cn(
-            "absolute z-30 w-max max-w-64 min-w-44 rounded-xl border border-line bg-surface-elevated p-1.5 shadow-lg",
+            "pop-in absolute z-30 w-max max-w-64 min-w-44 rounded-xl border border-line bg-surface-elevated p-1.5 shadow-lg",
             align === "right" ? "right-0" : "left-0",
-            side === "bottom" ? "top-[calc(100%+6px)]" : "bottom-[calc(100%+6px)]"
+            side === "bottom" ? "top-[calc(100%+6px)] origin-top" : "bottom-[calc(100%+6px)] origin-bottom"
           )}
         >
           {header}

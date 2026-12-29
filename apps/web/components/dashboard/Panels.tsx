@@ -23,7 +23,7 @@ export function BreakdownPanel({ breakdown }: { breakdown: DashboardData["breakd
               </div>
               <div className="mt-1.5 h-2 rounded-xs bg-hover" aria-hidden="true">
                 <div
-                  className={cn("h-full rounded-xs", b.label === "Other" ? "bg-line-strong" : "bg-ember")}
+                  className={cn("grow-x h-full rounded-xs", b.label === "Other" ? "bg-line-strong" : "bg-ember")}
                   style={{ width: `${Math.max(2, (b.count / max) * 100)}%` }}
                 />
               </div>

@@ -86,10 +86,10 @@ export default async function ProfilePage({
               href={t.key === "profile" ? "/profile" : `/profile?tab=${t.key}`}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex min-h-11 shrink-0 items-center border-b-2 text-[15px] font-medium transition-colors focus-visible:-outline-offset-2",
+                "relative flex min-h-11 shrink-0 items-center text-[15px] font-medium transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-ember focus-visible:-outline-offset-2 motion-safe:after:transition-transform motion-safe:after:duration-250",
                 active
-                  ? "border-ember text-ink"
-                  : "border-transparent text-ink-muted hover:text-ink"
+                  ? "text-ink"
+                  : "text-ink-muted after:scale-x-0 hover:text-ink"
               )}
             >
               {t.label}
@@ -98,7 +98,8 @@ export default async function ProfilePage({
         })}
       </nav>
 
-      <div className="mt-6 flex flex-col gap-4">
+      {/* Keyed so each section arrives on its own. */}
+      <div key={tab} className="row-in mt-6 flex flex-col gap-4">
         {tab === "profile" && (
           <>
             <Card>

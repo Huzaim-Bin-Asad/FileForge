@@ -66,7 +66,7 @@ function Dialog({ onClose, title, description, children, size = "md" }: Omit<Mod
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" onKeyDown={handleKeyDown}>
-      <div className="absolute inset-0 bg-black/50" onClick={onClose} />
+      <div className="fade-in absolute inset-0 bg-black/50" onClick={onClose} />
       <div
         ref={panelRef}
         role="dialog"

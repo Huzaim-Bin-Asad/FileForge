@@ -88,6 +88,11 @@
   --color-code: var(--code);
   --color-code-ink: var(--code-ink);
 
+  /* Settles without overshoot; for things arriving. */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  /* A small overshoot; for things picked up or put down. */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
   --radius-md: 5px;
   --radius-lg: 7px;
   --radius-xl: 10px;
@@ -169,10 +174,27 @@
   }
 }
 
+/*
+ * Motion. Everything decorative sits inside `prefers-reduced-motion:
+ * no-preference`, and every element is styled in its finished state, so with
+ * motion off (or an unsupported feature) the page is simply already settled.
+ * Only transform, opacity and clip-path move.
+ */
 @keyframes rise-in {
   from {
     opacity: 0;
     transform: translateY(10px);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(-4px);
   }
 }
 @keyframes toast-out {
@@ -189,13 +211,89 @@
     transform: translateX(350%);
   }
 }
+@keyframes unveil {
+  from {
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(45%);
+  }
+  to {
+    clip-path: inset(-10% -5% -25% -5%);
+  }
+}
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-28px) rotate(-9deg);
+  }
+}
+@keyframes grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes spark {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--angle)) translateY(-1.1rem) scaleY(0.4);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--angle)) translateY(-2.6rem) scaleY(1);
+  }
+}
+@keyframes morph {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes morph-line {
+  from {
+    transform: translateY(3.5rem);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+/* One copy of the ribbon's sheets out of three, so the loop has no seam. */
+@keyframes ribbon {
+  from {
+    transform: translateX(-66.6667%);
+  }
+  to {
+    transform: translateX(-33.3333%);
+  }
+}
+@keyframes flare {
+  0%,
+  22%,
+  78%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+/* Out from behind the source tag, which is opaque and sits on top. */
+@keyframes unfold {
+  from {
+    transform: translateX(var(--tuck));
+  }
+}
 
-.modal-panel {
-  animation: rise-in 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.toast-in {
-  animation: rise-in 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-}
 /* Duration must match EXIT_MS in components/ui/Toaster.tsx. */
 .toast-out {
   animation: toast-out 0.18s ease-in both;
@@ -204,12 +302,231 @@
   animation: slide-bar 1.3s ease-in-out infinite;
 }
 
+/* The three sheets above "Drop a file here". They spread to catch a file. */
+.sheet-fan {
+  position: relative;
+  display: block;
+  width: 9rem;
+  height: 5rem;
+}
+.sheet-fan > svg {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - 1.4rem);
+  transform-origin: 50% 110%;
+}
+.sheet-fan > svg:nth-child(1) {
+  transform: translateX(-1.5rem) rotate(-11deg) scale(0.9);
+}
+.sheet-fan > svg:nth-child(2) {
+  transform: translateX(1.5rem) rotate(11deg) scale(0.9);
+}
+
+/* A glow under the pointer; --mx and --my are set by FilePicker. */
+.heat {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.heat::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  background: radial-gradient(
+    circle 15rem at var(--mx, 50%) var(--my, 50%),
+    color-mix(in srgb, var(--ember) 20%, transparent),
+    transparent
+  );
+  transition: opacity 0.3s;
+}
+.heat[data-dragging]::before {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .heat:hover::before {
+    opacity: 1;
+  }
+}
+
+/* The next format wiping over the current one while a file converts. */
+.morph {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(50% 0 0 0);
+}
+.morph-line {
+  position: absolute;
+  inset: 0 -0.375rem auto;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--ember);
+  box-shadow: 0 0 10px 1px var(--ember);
+  transform: translateY(1.75rem);
+}
+
+.spark {
+  opacity: 0;
+}
+
+/*
+ * The strip of sheets under the hero. Two identical tracks run in step, one
+ * showing source formats and one showing targets, each clipped to its half,
+ * so a sheet changes format exactly where it crosses the line.
+ */
+.ribbon {
+  --beat: 4.2s;
+  --sheets: 10;
+}
+.ribbon-half {
+  position: absolute;
+  inset: 0;
+}
+.ribbon-half:nth-child(1) {
+  clip-path: inset(0 50% 0 0);
+}
+.ribbon-half:nth-child(2) {
+  clip-path: inset(0 0 0 50%);
+}
+.ribbon-track {
+  position: absolute;
+  left: 50%;
+  display: flex;
+  width: max-content;
+  height: 100%;
+  align-items: center;
+  transform: translateX(-50%);
+}
+.ribbon-track > * {
+  display: grid;
+  width: max(7rem, 9vw);
+  flex: none;
+  place-items: center;
+}
+
+.smooth-details {
+  interpolate-size: allow-keywords;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .page-in {
+    animation: rise-in 0.32s var(--ease-out-soft) backwards;
+  }
+  .modal-panel,
+  .toast-in,
+  .row-in {
+    animation: rise-in 0.24s var(--ease-out-soft) backwards;
+  }
+  .fade-in {
+    animation: fade-in 0.2s ease-out backwards;
+  }
+  .pop-in {
+    animation: pop-in 0.16s var(--ease-out-soft) backwards;
+  }
+  .unveil {
+    animation: unveil 0.7s var(--ease-out-soft) backwards;
+  }
+  .drop-in {
+    animation: drop-in 0.42s var(--ease-spring) backwards;
+  }
+  .grow-y {
+    transform-box: fill-box;
+    transform-origin: bottom;
+    animation: grow-y 0.5s var(--ease-out-soft) backwards;
+  }
+  .grow-x {
+    transform-origin: left;
+    animation: grow-x 0.6s var(--ease-out-soft) backwards;
+  }
+  .draw {
+    stroke-dasharray: 1;
+    animation: draw 0.4s 0.15s ease-out backwards;
+  }
+  .spark {
+    animation: spark 0.6s 0.3s ease-out;
+  }
+
+  .sheet-fan > svg {
+    transition: transform 0.38s var(--ease-spring);
+  }
+  :is(.group:hover, .group[data-dragging], .group:has(:focus-visible)) .sheet-fan > svg:nth-child(1) {
+    transform: translate(-2.5rem, -0.25rem) rotate(-19deg);
+  }
+  :is(.group:hover, .group[data-dragging], .group:has(:focus-visible)) .sheet-fan > svg:nth-child(2) {
+    transform: translate(2.5rem, -0.25rem) rotate(19deg);
+  }
+  :is(.group:hover, .group[data-dragging], .group:has(:focus-visible)) .sheet-fan > svg:nth-child(3) {
+    transform: translateY(-0.6rem);
+  }
+
+  .pair-arrow {
+    transition: transform 0.2s var(--ease-out-soft);
+  }
+  .group:hover .pair-arrow {
+    transform: translateX(2px) scaleX(1.25);
+  }
+
+  .morph {
+    animation: morph 1.1s ease-in-out infinite alternate;
+  }
+  .morph-line {
+    animation: morph-line 1.1s ease-in-out infinite alternate;
+  }
+
+  .ribbon-track {
+    animation: ribbon calc(var(--beat) * var(--sheets)) linear infinite;
+  }
+  /* A sheet's middle meets the line halfway through each beat. */
+  .ribbon-flare {
+    animation: flare var(--beat) ease-in-out infinite;
+  }
+  .ribbon[data-paused] :is(.ribbon-track, .ribbon-flare) {
+    animation-play-state: paused;
+  }
+
+  .smooth-details::details-content {
+    height: 0;
+    overflow: clip;
+    transition:
+      height 0.28s var(--ease-out-soft),
+      content-visibility 0.28s allow-discrete;
+  }
+  .smooth-details[open]::details-content {
+    height: auto;
+  }
+
+  /*
+   * Tied to scroll position by the browser, with no script and nothing hidden
+   * where it isn't supported.
+   */
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: rise-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0rem entry 9rem;
+    }
+    .unfold-row {
+      view-timeline: --row block;
+    }
+    .unfold-row .pair-arrow {
+      --tuck: -1.75rem;
+    }
+    .unfold-row .pair-to {
+      --tuck: -4rem;
+    }
+    .unfold-row :is(.pair-arrow, .pair-to) {
+      animation: unfold linear both;
+      animation-timeline: --row;
+      animation-range: entry 40% entry calc(100% + 9rem);
+    }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
-  .modal-panel,
-  .toast-in,
   .toast-out {
     animation: none;
   }

@@ -102,6 +102,7 @@ function AccountMenu({ email, extra = [], showEmail, ...menu }: {
 export function WorkspaceSidebar({ email }: { email: string }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
+  const activeIndex = SIDEBAR.findIndex((item) => isActive(pathname, item.href));
   const Toggle = collapsed ? PanelLeftOpen : PanelLeftClose;
 
   return (
@@ -134,29 +135,40 @@ export function WorkspaceSidebar({ email }: { email: string }) {
       </ButtonLink>
 
       <nav aria-label="Workspace" className="mt-5 flex-1 overflow-y-auto">
-        <ul className="space-y-1">
-          {SIDEBAR.map(({ href, label, Icon }) => {
-            const active = isActive(pathname, href);
-            return (
-              <li key={href}>
-                <Link
-                  href={href}
-                  aria-current={active ? "page" : undefined}
-                  aria-label={collapsed ? label : undefined}
-                  title={collapsed ? label : undefined}
-                  className={cn(
-                    "flex min-h-11 items-center gap-3 rounded-lg text-[15px] transition-colors",
-                    collapsed ? "w-11 justify-center" : "px-3",
-                    active ? "bg-hover font-semibold text-ink" : "font-medium text-ink-muted hover:bg-hover hover:text-ink"
-                  )}
-                >
-                  <NavIcon Icon={Icon} className={cn("h-5 w-5 shrink-0", active && "text-ember")} />
-                  {collapsed ? null : label}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="relative">
+          {/* Rows are 2.75rem with a 0.25rem gap, so the highlight glides 3rem per step. */}
+          <span
+            aria-hidden="true"
+            style={{ transform: `translateY(${Math.max(0, activeIndex) * 3}rem)` }}
+            className={cn(
+              "absolute inset-x-0 top-0 h-11 rounded-lg bg-hover ease-out-soft motion-safe:transition-[transform,opacity] motion-safe:duration-300",
+              activeIndex < 0 && "opacity-0"
+            )}
+          />
+          <ul className="space-y-1">
+            {SIDEBAR.map(({ href, label, Icon }) => {
+              const active = isActive(pathname, href);
+              return (
+                <li key={href}>
+                  <Link
+                    href={href}
+                    aria-current={active ? "page" : undefined}
+                    aria-label={collapsed ? label : undefined}
+                    title={collapsed ? label : undefined}
+                    className={cn(
+                      "relative flex h-11 items-center gap-3 rounded-lg text-[15px] transition-colors",
+                      collapsed ? "w-11 justify-center" : "px-3",
+                      active ? "font-semibold text-ink" : "font-medium text-ink-muted hover:bg-hover hover:text-ink"
+                    )}
+                  >
+                    <NavIcon Icon={Icon} className={cn("h-5 w-5 shrink-0", active && "text-ember")} />
+                    {collapsed ? null : label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       </nav>
 
       <AccountMenu email={email} side="top" align="left" showEmail={!collapsed} />
@@ -177,32 +189,43 @@ export function WorkspaceTopbar({ email }: { email: string }) {
 /** Phones and tablets: main sections along the bottom edge. */
 export function WorkspaceTabBar() {
   const pathname = usePathname();
+  const activeIndex = TAB_BAR.findIndex((item) => isActive(pathname, item.href));
   return (
     <nav
       aria-label="Workspace"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface-elevated pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
-      <ul className="mx-auto grid max-w-xl grid-cols-5">
-        {TAB_BAR.map(({ href, label, Icon, prefetch }) => {
-          const active = isActive(pathname, href);
-          return (
-            <li key={href} className="min-w-0">
-              <Link
-                href={href}
-                prefetch={prefetch}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium focus-visible:-outline-offset-2",
-                  active ? "text-ember" : "text-ink-muted"
-                )}
-              >
-                <NavIcon Icon={Icon} className="h-5.5 w-5.5" />
-                {label}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+      <div className="relative mx-auto max-w-xl">
+        <span
+          aria-hidden="true"
+          style={{ transform: `translateX(${Math.max(0, activeIndex) * 100}%)` }}
+          className={cn(
+            "absolute top-0 left-0 h-0.5 w-1/5 bg-ember ease-out-soft motion-safe:transition-[transform,opacity] motion-safe:duration-300",
+            activeIndex < 0 && "opacity-0"
+          )}
+        />
+        <ul className="grid grid-cols-5">
+          {TAB_BAR.map(({ href, label, Icon, prefetch }) => {
+            const active = isActive(pathname, href);
+            return (
+              <li key={href} className="min-w-0">
+                <Link
+                  href={href}
+                  prefetch={prefetch}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium focus-visible:-outline-offset-2",
+                    active ? "text-ember" : "text-ink-muted"
+                  )}
+                >
+                  <NavIcon Icon={Icon} className="h-5.5 w-5.5" />
+                  {label}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     </nav>
   );
 }

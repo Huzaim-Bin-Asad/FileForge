@@ -21,7 +21,7 @@ const SIZE_CLASSES: Record<Size, string> = {
 
 function buttonClass(variant: Variant, size: Size, className?: string) {
   return cn(
-    "inline-flex items-center justify-center gap-2 rounded-lg py-1.5 text-center font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+    "inline-flex items-center justify-center gap-2 rounded-lg py-1.5 text-center font-semibold transition-[color,background-color,border-color,opacity,scale] duration-150 motion-safe:enabled:active:scale-[0.97] motion-safe:[a&]:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50",
     VARIANT_CLASSES[variant],
     SIZE_CLASSES[size],
     className
@@ -83,4 +83,4 @@ export function IconButton({
 }
 
 export const iconButtonClass =
-  "grid h-10 w-10 shrink-0 place-items-center rounded-lg text-ink-muted transition-colors hover:bg-hover hover:text-ink disabled:opacity-50";
+  "grid h-10 w-10 shrink-0 place-items-center rounded-lg text-ink-muted transition-[color,background-color,scale] duration-150 hover:bg-hover hover:text-ink motion-safe:enabled:active:scale-90 motion-safe:[a&]:active:scale-90 disabled:opacity-50";

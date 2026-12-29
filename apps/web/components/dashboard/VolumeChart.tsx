@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { formatBytes } from "@/lib/dashboard/stats";
 import type { Bucket } from "@/lib/dashboard/range";
 import Segmented from "@/components/ui/Segmented";
+import { cn } from "@/lib/utils";
 
 interface Point {
   key: string;
@@ -140,9 +141,12 @@ export default function VolumeChart({ series, bucket }: { series: Point[]; bucke
                   />
                 ) : null}
                 {v > 0 ? (
+                  // Keyed by metric so switching it grows the new bars in.
                   <path
+                    key={metric}
+                    style={{ animationDelay: `${Math.round((i / series.length) * 240)}ms` }}
                     d={barPath(cx - barW / 2, yFor(v), barW, Math.max(2, h), 4)}
-                    className={isActive ? "fill-ember-deep" : "fill-ember"}
+                    className={cn("grow-y", isActive ? "fill-ember-deep" : "fill-ember")}
                   />
                 ) : null}
                 {i % labelEvery === 0 ? (
