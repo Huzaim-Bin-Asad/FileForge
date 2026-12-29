@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Button from "@/components/ui/Button";
-import Input from "@/components/ui/Input";
+import { PasswordInput } from "@/components/ui/Input";
 import Alert from "@/components/ui/Alert";
 
 interface ResetPasswordFormProps {
@@ -28,12 +28,12 @@ export default function ResetPasswordForm({ token }: ResetPasswordFormProps) {
       });
       const data = await response.json();
       if (!response.ok) {
-        setError(data.error ?? "Something went wrong.");
+        setError(data.error ?? "Something went wrong. Check your connection and try again.");
         return;
       }
       router.push("/login");
     } catch {
-      setError("Something went wrong.");
+      setError("Something went wrong. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -42,9 +42,8 @@ export default function ResetPasswordForm({ token }: ResetPasswordFormProps) {
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       {error && <Alert>{error}</Alert>}
-      <Input
+      <PasswordInput
         label="New password"
-        type="password"
         autoComplete="new-password"
         value={newPassword}
         onChange={(e) => setNewPassword(e.target.value)}

@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Button from "@/components/ui/Button";
-import Input from "@/components/ui/Input";
+import { PasswordInput } from "@/components/ui/Input";
 import Alert from "@/components/ui/Alert";
 
 export default function ChangePasswordForm() {
@@ -25,14 +25,14 @@ export default function ChangePasswordForm() {
       });
       const data = await response.json();
       if (!response.ok) {
-        setError(data.error ?? "Something went wrong.");
+        setError(data.error ?? "Something went wrong. Check your connection and try again.");
         return;
       }
       // The server revokes all sessions on password change — send the user to log back in.
       router.push("/login");
       router.refresh();
     } catch {
-      setError("Something went wrong.");
+      setError("Something went wrong. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -41,17 +41,15 @@ export default function ChangePasswordForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       {error && <Alert>{error}</Alert>}
-      <Input
+      <PasswordInput
         label="Current password"
-        type="password"
         autoComplete="current-password"
         value={currentPassword}
         onChange={(e) => setCurrentPassword(e.target.value)}
         required
       />
-      <Input
+      <PasswordInput
         label="New password"
-        type="password"
         autoComplete="new-password"
         value={newPassword}
         onChange={(e) => setNewPassword(e.target.value)}

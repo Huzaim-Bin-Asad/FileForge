@@ -4,9 +4,9 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Button from "@/components/ui/Button";
-import Input from "@/components/ui/Input";
-import PasswordInput from "@/components/ui/PasswordInput";
+import Input, { PasswordInput } from "@/components/ui/Input";
 import Alert from "@/components/ui/Alert";
+import { isInternalPath } from "@/lib/internalPath";
 import GoogleButton from "@/components/auth/GoogleButton";
 
 interface LoginFormProps {
@@ -24,7 +24,7 @@ export default function LoginForm({ next, error: initialError, challenge }: Logi
   const [challengeToken, setChallengeToken] = useState<string | null>(challenge ?? null);
   const [error, setError] = useState<string | null>(initialError ?? null);
   const [loading, setLoading] = useState(false);
-  const redirectTo = next && next.startsWith("/") ? next : "/dashboard";
+  const redirectTo = isInternalPath(next) ? next : "/dashboard";
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -38,7 +38,7 @@ export default function LoginForm({ next, error: initialError, challenge }: Logi
       });
       const data = await response.json();
       if (!response.ok) {
-        setError(data.error ?? "Something went wrong.");
+        setError(data.error ?? "Something went wrong. Check your connection and try again.");
         return;
       }
       if (data.requires2fa) {
@@ -48,7 +48,7 @@ export default function LoginForm({ next, error: initialError, challenge }: Logi
       router.push(redirectTo);
       router.refresh();
     } catch {
-      setError("Something went wrong.");
+      setError("Something went wrong. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -67,13 +67,13 @@ export default function LoginForm({ next, error: initialError, challenge }: Logi
       });
       const data = await response.json();
       if (!response.ok) {
-        setError(data.error ?? "Something went wrong.");
+        setError(data.error ?? "Something went wrong. Check your connection and try again.");
         return;
       }
       router.push(redirectTo);
       router.refresh();
     } catch {
-      setError("Something went wrong.");
+      setError("Something went wrong. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -87,29 +87,26 @@ export default function LoginForm({ next, error: initialError, challenge }: Logi
           label="Authentication code"
           autoComplete="one-time-code"
           inputMode="numeric"
-          placeholder="123456"
           value={code}
           onChange={(e) => setCode(e.target.value)}
+          hint="The 6-digit code from your authenticator app, or one of your backup codes."
           autoFocus
           required
         />
-        <p className="-mt-3 text-xs text-ink-muted">
-          Enter the 6-digit code from your authenticator app, or one of your backup codes.
-        </p>
         <Button type="submit" loading={loading} className="w-full">
           Verify
         </Button>
-        <button
-          type="button"
+        <Button
+          variant="ghost"
           onClick={() => {
             setChallengeToken(null);
             setCode("");
             setError(null);
           }}
-          className="w-full text-center text-sm font-medium text-ink-muted hover:text-ink"
+          className="w-full"
         >
-          Back
-        </button>
+          Back to log in
+        </Button>
       </form>
     );
   }
@@ -118,11 +115,9 @@ export default function LoginForm({ next, error: initialError, challenge }: Logi
     <div className="space-y-5">
       <GoogleButton next={redirectTo} label="Continue with Google" />
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 text-sm text-ink-muted">
         <div className="h-px flex-1 bg-line" />
-        <span className="text-xs font-medium uppercase tracking-wider text-ink-muted">
-          or email
-        </span>
+        or with email
         <div className="h-px flex-1 bg-line" />
       </div>
 
@@ -146,7 +141,7 @@ export default function LoginForm({ next, error: initialError, challenge }: Logi
         <div className="flex justify-end">
           <Link
             href="/forgot-password"
-            className="text-sm font-medium text-ember hover:text-ember-deep"
+            className="text-sm font-medium text-ember underline underline-offset-3 hover:text-ember-deep"
           >
             Forgot password?
           </Link>
@@ -156,7 +151,7 @@ export default function LoginForm({ next, error: initialError, challenge }: Logi
         </Button>
         <p className="text-center text-sm text-ink-muted">
           Don&apos;t have an account?{" "}
-          <Link href="/signup" className="font-medium text-ember hover:text-ember-deep">
+          <Link href="/signup" className="font-medium text-ember underline underline-offset-3 hover:text-ember-deep">
             Sign up
           </Link>
         </p>

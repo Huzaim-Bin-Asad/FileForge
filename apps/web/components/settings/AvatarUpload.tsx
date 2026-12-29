@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, Loader2, Trash2 } from "lucide-react";
+import Button from "@/components/ui/Button";
 import { toast } from "@/lib/toast";
 
 export default function AvatarUpload({
@@ -35,6 +36,8 @@ export default function AvatarUpload({
       setVisible(true);
       toast.success("Photo updated");
       router.refresh();
+    } catch {
+      toast.error("Couldn't upload that image. Check your connection and try again.");
     } finally {
       setUploading(false);
     }
@@ -51,6 +54,8 @@ export default function AvatarUpload({
       setVisible(false);
       toast.success("Photo removed");
       router.refresh();
+    } catch {
+      toast.error("Couldn't remove your photo. Check your connection and try again.");
     } finally {
       setRemoving(false);
     }
@@ -69,39 +74,29 @@ export default function AvatarUpload({
             key={version}
             src={`/api/account/avatar?v=${version}`}
             alt=""
-            className="h-16 w-16 rounded-2xl object-cover"
+            className="h-16 w-16 rounded-xl object-cover"
           />
         ) : (
-          <span className="grid h-16 w-16 place-items-center rounded-2xl bg-ember-soft font-display text-2xl font-bold text-ember-deep">
+          <span className="grid h-16 w-16 place-items-center rounded-xl bg-ember-soft text-2xl font-bold text-ember-deep">
             {displayName[0]!.toUpperCase()}
           </span>
         )}
         {busy && (
-          <div className="absolute inset-0 grid place-items-center rounded-2xl bg-ink/40">
+          <div className="absolute inset-0 grid place-items-center rounded-xl bg-black/50">
             <Loader2 className="h-5 w-5 animate-spin text-white" />
           </div>
         )}
       </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          disabled={busy}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink transition hover:bg-steel-soft disabled:opacity-50"
-        >
-          <Camera className="h-3.5 w-3.5" />
+        <Button variant="secondary" size="sm" onClick={() => inputRef.current?.click()} disabled={busy}>
+          <Camera className="h-4 w-4" aria-hidden="true" />
           Change photo
-        </button>
+        </Button>
         {visible && (
-          <button
-            type="button"
-            onClick={handleRemove}
-            disabled={busy}
-            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-ink-muted transition hover:text-danger disabled:opacity-50"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            Remove
-          </button>
+          <Button variant="ghost" size="sm" onClick={handleRemove} disabled={busy}>
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
+            Remove photo
+          </Button>
         )}
       </div>
       <input

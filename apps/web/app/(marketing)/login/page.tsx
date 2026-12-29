@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import AuthShell from "@/components/auth/AuthShell";
 import LoginForm from "@/components/auth/LoginForm";
+import { isInternalPath } from "@/lib/internalPath";
 import { getSessionUser } from "@/lib/auth/session";
 
 export const metadata = {
@@ -22,16 +23,16 @@ export default async function LoginPage({
   if (user) {
     // Same validation LoginForm itself uses post-login — an open `next`
     // must still only ever point back into this app.
-    redirect(next && next.startsWith("/") ? next : "/dashboard");
+    redirect(isInternalPath(next) ? next : "/dashboard");
   }
 
   return (
     <AuthShell
-      title={challenge ? "Verify it's you" : "Welcome back"}
+      title={challenge ? "Enter your code" : "Log in"}
       subtitle={
         challenge
-          ? "Enter your two-factor code to finish signing in."
-          : "Log in to keep conversion history and manage your account."
+          ? "Two-factor authentication is on for this account."
+          : "Get back to your saved files and collections."
       }
     >
       <LoginForm next={next} error={error} challenge={challenge} />

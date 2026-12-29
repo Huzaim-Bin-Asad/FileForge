@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Button from "@/components/ui/Button";
-import Input from "@/components/ui/Input";
+import Input, { PasswordInput } from "@/components/ui/Input";
 import Alert from "@/components/ui/Alert";
 
 /** Same confirm-then-submit shape as DeleteAccountForm, but reversible. */
@@ -27,13 +27,13 @@ export default function DeactivateAccountForm({ hasPassword }: { hasPassword: bo
       });
       const data = await response.json();
       if (!response.ok) {
-        setError(data.error ?? "Something went wrong.");
+        setError(data.error ?? "Something went wrong. Check your connection and try again.");
         return;
       }
       router.push("/");
       router.refresh();
     } catch {
-      setError("Something went wrong.");
+      setError("Something went wrong. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -56,9 +56,8 @@ export default function DeactivateAccountForm({ hasPassword }: { hasPassword: bo
         reactivate.
       </Alert>
       {hasPassword ? (
-        <Input
+        <PasswordInput
           label="Confirm your password"
-          type="password"
           autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}

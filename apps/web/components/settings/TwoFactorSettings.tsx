@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ShieldCheck, ShieldOff } from "lucide-react";
 import Button from "@/components/ui/Button";
-import Input from "@/components/ui/Input";
+import Input, { PasswordInput } from "@/components/ui/Input";
 import Alert from "@/components/ui/Alert";
 import { toast } from "@/lib/toast";
 
@@ -48,6 +48,8 @@ export default function TwoFactorSettings({
       }
       setSecret(data.secret);
       setStage("setup");
+    } catch {
+      toast.error("Couldn't start setup. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -65,13 +67,13 @@ export default function TwoFactorSettings({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error ?? "Something went wrong.");
+        setError(data.error ?? "Something went wrong. Check your connection and try again.");
         return;
       }
       setBackupCodes(data.backupCodes);
       setStage("codes");
     } catch {
-      setError("Something went wrong.");
+      setError("Something went wrong. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -92,14 +94,14 @@ export default function TwoFactorSettings({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error ?? "Something went wrong.");
+        setError(data.error ?? "Something went wrong. Check your connection and try again.");
         return;
       }
       toast.success("Two-factor authentication turned off");
       reset();
       router.refresh();
     } catch {
-      setError("Something went wrong.");
+      setError("Something went wrong. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -118,7 +120,7 @@ export default function TwoFactorSettings({
           Two-factor authentication is on. Save these backup codes somewhere
           safe — each works once, and they won&apos;t be shown again.
         </Alert>
-        <div className="grid grid-cols-2 gap-2 rounded-xl border border-line bg-surface p-4 font-mono text-sm text-ink sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 rounded-lg bg-hover p-4 font-mono text-sm text-ink sm:grid-cols-4">
           {backupCodes.map((c) => (
             <span key={c}>{c}</span>
           ))}
@@ -136,7 +138,7 @@ export default function TwoFactorSettings({
           In your authenticator app (Google Authenticator, 1Password, Authy,
           etc.), add a new account and enter this code manually:
         </p>
-        <p className="rounded-xl border border-line bg-surface px-4 py-3 text-center font-mono text-lg tracking-widest text-ink">
+        <p className="rounded-lg bg-hover px-4 py-3 text-center font-mono text-lg tracking-widest break-all text-ink">
           {secret}
         </p>
         <Input
@@ -164,9 +166,8 @@ export default function TwoFactorSettings({
       <form onSubmit={handleDisable} className="space-y-4">
         {error && <Alert>{error}</Alert>}
         {hasPassword ? (
-          <Input
+          <PasswordInput
             label="Confirm your password"
-            type="password"
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}

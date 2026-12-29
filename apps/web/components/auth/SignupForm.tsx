@@ -4,8 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Button from "@/components/ui/Button";
-import Input from "@/components/ui/Input";
-import PasswordInput from "@/components/ui/PasswordInput";
+import Input, { PasswordInput } from "@/components/ui/Input";
 import Alert from "@/components/ui/Alert";
 import GoogleButton from "@/components/auth/GoogleButton";
 
@@ -28,13 +27,13 @@ export default function SignupForm() {
       });
       const data = await response.json();
       if (!response.ok) {
-        setError(data.error ?? "Something went wrong.");
+        setError(data.error ?? "Something went wrong. Check your connection and try again.");
         return;
       }
       router.push("/dashboard");
       router.refresh();
     } catch {
-      setError("Something went wrong.");
+      setError("Something went wrong. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -44,11 +43,9 @@ export default function SignupForm() {
     <div className="space-y-5">
       <GoogleButton next="/dashboard" label="Sign up with Google" />
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 text-sm text-ink-muted">
         <div className="h-px flex-1 bg-line" />
-        <span className="text-xs font-medium uppercase tracking-wider text-ink-muted">
-          or email
-        </span>
+        or with email
         <div className="h-px flex-1 bg-line" />
       </div>
 
@@ -67,6 +64,7 @@ export default function SignupForm() {
           autoComplete="new-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
+          hint="At least 8 characters."
           minLength={8}
           required
         />
@@ -75,7 +73,7 @@ export default function SignupForm() {
         </Button>
         <p className="text-center text-sm text-ink-muted">
           Already have an account?{" "}
-          <Link href="/login" className="font-medium text-ember hover:text-ember-deep">
+          <Link href="/login" className="font-medium text-ember underline underline-offset-3 hover:text-ember-deep">
             Log in
           </Link>
         </p>

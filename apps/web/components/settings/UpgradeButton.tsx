@@ -1,6 +1,6 @@
 "use client";
 
-import { Sparkles } from "lucide-react";
+import Button from "@/components/ui/Button";
 import { toast } from "@/lib/toast";
 
 /**
@@ -12,13 +12,13 @@ import { toast } from "@/lib/toast";
  */
 export default function UpgradeButton() {
   return (
-    <button
-      type="button"
+    <Button
+      variant="secondary"
+      size="sm"
       onClick={() => toast.info("Billing isn't live yet — check back soon.")}
-      className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-ember px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-ember-deep"
+      className="mt-4"
     >
-      <Sparkles className="h-3.5 w-3.5" />
       Upgrade
-    </button>
+    </Button>
   );
 }

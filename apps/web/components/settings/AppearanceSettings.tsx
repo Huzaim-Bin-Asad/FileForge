@@ -33,7 +33,7 @@ function PresetSwatch({ preset }: { preset: AppearancePreset }) {
       <span
         className={cn(
           "block h-8 w-8 rounded-full border border-line",
-          preset.key === "dark" ? "bg-[#18140f]" : "bg-white"
+          preset.key === "dark" ? "bg-[#121316]" : "bg-white"
         )}
       />
     );
@@ -161,6 +161,8 @@ export default function AppearanceSettings({
       savedThemeModeRef.current = draftEffectiveMode;
       toast.success("Appearance saved");
       if (colorsDirty) router.refresh();
+    } catch {
+      toast.error("Couldn't save your appearance. Check your connection and try again.");
     } finally {
       setSaving(false);
     }
@@ -191,7 +193,7 @@ export default function AppearanceSettings({
                 type="button"
                 aria-pressed={active}
                 onClick={() => preview(preset.colors, preset.theme)}
-                className="flex flex-col items-center gap-1.5"
+                className="flex min-w-14 flex-col items-center gap-1.5 rounded-lg py-1"
               >
                 <span
                   className={cn(
@@ -201,7 +203,7 @@ export default function AppearanceSettings({
                 >
                   <PresetSwatch preset={preset} />
                 </span>
-                <span className="text-[11px] text-ink-muted">{preset.label}</span>
+                <span className="text-sm text-ink-muted">{preset.label}</span>
               </button>
             );
           })}
@@ -211,24 +213,24 @@ export default function AppearanceSettings({
       <div className="border-t border-line pt-5">
         <div className="mb-3 flex items-center justify-between">
           <p className="text-sm font-semibold text-ink">Custom</p>
-          <Button type="button" variant="secondary" onClick={handleRandom}>
-            <Shuffle className="h-3.5 w-3.5" />
+          <Button type="button" variant="secondary" size="sm" onClick={handleRandom}>
+            <Shuffle className="h-4 w-4" aria-hidden="true" />
             Random
           </Button>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {COLOR_FIELDS.map((key) => (
             <div key={key}>
-              <label className="mb-1.5 block text-xs font-medium capitalize text-ink-muted">
+              <p className="mb-1.5 text-sm font-medium text-ink capitalize" aria-hidden="true">
                 {key}
-              </label>
+              </p>
               <div className="flex items-center gap-2">
                 <input
                   type="color"
                   aria-label={`${key} color picker`}
                   value={draftColors?.[key] ?? "#ffffff"}
                   onChange={(e) => handleCustomChange(key, e.target.value)}
-                  className="h-9 w-9 shrink-0 cursor-pointer rounded-lg border border-line bg-transparent p-0.5"
+                  className="h-10 w-10 shrink-0 cursor-pointer rounded-lg border border-line bg-transparent p-0.5"
                 />
                 <input
                   type="text"
@@ -240,7 +242,7 @@ export default function AppearanceSettings({
                     }
                   }}
                   placeholder="#RRGGBB"
-                  className="w-full rounded-lg border border-line bg-surface px-3 py-2 font-mono text-sm text-ink focus:border-ember focus:outline-none focus:ring-2 focus:ring-ember/15"
+                  className="w-full min-h-10 min-w-0 rounded-lg border border-line-strong bg-surface-elevated px-3 font-mono text-sm text-ink"
                 />
               </div>
             </div>
@@ -248,7 +250,7 @@ export default function AppearanceSettings({
         </div>
         {textContrast !== null && textContrast < 4.5 && (
           <div className="mt-3">
-            <Alert>
+            <Alert variant="warning">
               Low contrast: text against background is {textContrast.toFixed(1)}:1 — WCAG
               recommends at least 4.5:1 for body text.
             </Alert>
@@ -256,7 +258,7 @@ export default function AppearanceSettings({
         )}
         {accentContrast !== null && accentContrast < 1.8 && (
           <div className="mt-3">
-            <Alert>Low contrast: the accent color barely stands out against the background.</Alert>
+            <Alert variant="warning">Low contrast: the accent color barely stands out against the background.</Alert>
           </div>
         )}
       </div>

@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Button from "@/components/ui/Button";
-import Input from "@/components/ui/Input";
+import Input, { PasswordInput } from "@/components/ui/Input";
 import Alert from "@/components/ui/Alert";
 import { toast } from "@/lib/toast";
 
@@ -55,13 +55,13 @@ export default function EmailChangeForm({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error ?? "Something went wrong.");
+        setError(data.error ?? "Something went wrong. Check your connection and try again.");
         return;
       }
       setStep("confirm");
       toast.success(`Code sent to ${newEmail}`);
     } catch {
-      setError("Something went wrong.");
+      setError("Something went wrong. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -79,7 +79,7 @@ export default function EmailChangeForm({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error ?? "Something went wrong.");
+        setError(data.error ?? "Something went wrong. Check your connection and try again.");
         return;
       }
       toast.success("Email updated");
@@ -89,7 +89,7 @@ export default function EmailChangeForm({
       setCode("");
       router.refresh();
     } catch {
-      setError("Something went wrong.");
+      setError("Something went wrong. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -146,9 +146,8 @@ export default function EmailChangeForm({
           readOnly
           hidden
         />
-        <Input
+        <PasswordInput
           label="Current password"
-          type="password"
           name="current-password"
           autoComplete="current-password"
           value={password}
