@@ -51,6 +51,11 @@ const totpCodeSchema = z
   .trim()
   .regex(/^\d{6}$/, "Enter the 6-digit code from your authenticator app.");
 
+export const twoFactorSetupSchema = z.object({
+  password: z.string().optional(),
+  confirmationCode: z.string().optional(),
+});
+
 export const twoFactorEnableSchema = z.object({
   code: totpCodeSchema,
 });

@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { users } from "@/lib/db/schema";
 import { twoFactorEnableSchema } from "@/lib/auth/validation";
+import { clearAttempts, limitAttempts } from "@/lib/auth/attempts";
 import { getSessionUser } from "@/lib/auth/session";
 import { decryptTotpSecret, verifyTotp } from "@/lib/auth/totp";
 import { issueBackupCodes } from "@/lib/auth/backupCodes";
@@ -42,10 +43,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Start setup again before confirming." }, { status: 400 });
   }
 
+  const limited = await limitAttempts(user.id, "two_factor");
+  if (limited) return limited;
+
   const secret = decryptTotpSecret(user.totpSecretEnc);
   if (!verifyTotp(secret, parsed.data.code)) {
     return NextResponse.json({ error: "That code didn't match. Try again." }, { status: 400 });
   }
+
+  await clearAttempts(user.id, "two_factor");
 
   await db.update(users).set({ totpEnabledAt: new Date() }).where(eq(users.id, user.id));
   const backupCodes = await issueBackupCodes(user.id);

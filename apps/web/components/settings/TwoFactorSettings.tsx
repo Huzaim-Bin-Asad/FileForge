@@ -4,21 +4,28 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ShieldCheck, ShieldOff } from "lucide-react";
 import Button from "@/components/ui/Button";
-import Input from "@/components/ui/Input";
+import Input, { PasswordInput } from "@/components/ui/Input";
 import Alert from "@/components/ui/Alert";
+import { messageOf, sendJson } from "@/lib/apiError";
 import { toast } from "@/lib/toast";
 
-type Stage = "idle" | "setup" | "codes" | "disable";
+type Stage = "idle" | "identity" | "setup" | "codes" | "disable";
 
 export default function TwoFactorSettings({
   enabled,
+  hasPassword,
+  email,
 }: {
   enabled: boolean;
+  hasPassword: boolean;
+  email: string;
 }) {
   const router = useRouter();
   const [stage, setStage] = useState<Stage>("idle");
   const [secret, setSecret] = useState("");
   const [code, setCode] = useState("");
+  /** The password, or the emailed code on an account without one. */
+  const [proof, setProof] = useState("");
   const [disableCode, setDisableCode] = useState("");
   const [backupCodes, setBackupCodes] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -28,24 +35,41 @@ export default function TwoFactorSettings({
     setStage("idle");
     setSecret("");
     setCode("");
+    setProof("");
     setDisableCode("");
     setError(null);
   }
 
-  async function startSetup() {
+  async function askIdentity() {
+    if (!hasPassword) {
+      setLoading(true);
+      try {
+        await sendJson("/api/account/confirm-code", "POST");
+      } catch (e) {
+        toast.error(messageOf(e));
+        return;
+      } finally {
+        setLoading(false);
+      }
+    }
+    setStage("identity");
+  }
+
+  async function startSetup(e: FormEvent) {
+    e.preventDefault();
     setError(null);
     setLoading(true);
     try {
-      const res = await fetch("/api/account/2fa/setup", { method: "POST" });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        toast.error(data.error ?? "Couldn't start setup.");
-        return;
-      }
+      const data = await sendJson<{ secret: string }>(
+        "/api/account/2fa/setup",
+        "POST",
+        hasPassword ? { password: proof } : { confirmationCode: proof }
+      );
       setSecret(data.secret);
+      setProof("");
       setStage("setup");
-    } catch {
-      toast.error("Couldn't start setup. Check your connection and try again.");
+    } catch (err) {
+      setError(messageOf(err));
     } finally {
       setLoading(false);
     }
@@ -140,11 +164,49 @@ export default function TwoFactorSettings({
           inputMode="numeric"
           value={code}
           onChange={(e) => setCode(e.target.value)}
+          autoFocus
           required
         />
         <div className="flex gap-3">
           <Button type="submit" loading={loading}>
             Turn on
+          </Button>
+          <Button type="button" variant="secondary" onClick={reset}>
+            Cancel
+          </Button>
+        </div>
+      </form>
+    );
+  }
+
+  if (stage === "identity") {
+    return (
+      <form onSubmit={startSetup} className="space-y-4">
+        {error && <Alert>{error}</Alert>}
+        {hasPassword ? (
+          <PasswordInput
+            label="Confirm your password"
+            autoComplete="current-password"
+            value={proof}
+            onChange={(e) => setProof(e.target.value)}
+            autoFocus
+            required
+          />
+        ) : (
+          <Input
+            label="Code from your email"
+            autoComplete="one-time-code"
+            inputMode="numeric"
+            hint={`Sent to ${email}. It works for 15 minutes.`}
+            value={proof}
+            onChange={(e) => setProof(e.target.value)}
+            autoFocus
+            required
+          />
+        )}
+        <div className="flex gap-3">
+          <Button type="submit" loading={loading}>
+            Continue
           </Button>
           <Button type="button" variant="secondary" onClick={reset}>
             Cancel
@@ -201,7 +263,7 @@ export default function TwoFactorSettings({
       <Button
         type="button"
         variant={enabled ? "secondary" : "primary"}
-        onClick={() => (enabled ? setStage("disable") : startSetup())}
+        onClick={() => (enabled ? setStage("disable") : askIdentity())}
         loading={loading}
       >
         {enabled ? "Turn off" : "Turn on"}

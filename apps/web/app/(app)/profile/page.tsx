@@ -159,7 +159,11 @@ export default async function ProfilePage({
                 Require a code from an authenticator app, in addition to your
                 password or Google sign-in.
               </p>
-              <TwoFactorSettings enabled={twoFactorEnabled} />
+              <TwoFactorSettings
+                enabled={twoFactorEnabled}
+                hasPassword={hasPassword}
+                email={user.email}
+              />
             </Card>
           </>
         )}
