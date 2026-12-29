@@ -1,5 +1,6 @@
 import { PDFParse } from "pdf-parse";
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
+import { ConversionError } from "./errors";
 import type { RenderLine } from "./types";
 
 /**
@@ -11,10 +12,24 @@ export function stripXmlIllegalChars(text: string): string {
   return text.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F￾￿]/g, "");
 }
 
+/** Scans hold pictures of text, so without this they'd "convert" to an empty file. */
+export function assertHasText(pages: { text: string }[]): void {
+  if (pages.some((page) => page.text.trim())) return;
+  throw new ConversionError(
+    "This PDF has no text to convert. It may be a scan, and FileForge can’t read text in pictures.",
+    422
+  );
+}
+
+/**
+ * All pages as one string. pdf-parse ends each page with a "-- 1 of 3 --"
+ * marker unless the joiner is blank, and that would land in the user's file.
+ */
 export async function extractPdfText(buffer: Buffer): Promise<string> {
   const parser = new PDFParse({ data: buffer });
   try {
-    const result = await parser.getText();
+    const result = await parser.getText({ pageJoiner: "" });
+    assertHasText(result.pages);
     return stripXmlIllegalChars(result.text);
   } finally {
     await parser.destroy();

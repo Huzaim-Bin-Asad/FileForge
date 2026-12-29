@@ -1,3 +1,4 @@
+import { ConversionError } from "./errors";
 import type { ConversionResult, ConvertedFile } from "./types";
 import {
   txtToPdf,
@@ -18,15 +19,7 @@ import {
   pdfToEpub,
 } from "./converters";
 
-export class ConversionError extends Error {
-  status: number;
-
-  constructor(message: string, status = 400) {
-    super(message);
-    this.name = "ConversionError";
-    this.status = status;
-  }
-}
+export { ConversionError };
 
 type Handler = (buffer: Buffer, filename: string) => Promise<ConversionResult>;
 

@@ -1,7 +1,7 @@
 import ExcelJS from "exceljs";
 import { PDFParse } from "pdf-parse";
 import type { RenderLine } from "./types";
-import { renderLinesToPdf, stripXmlIllegalChars } from "./pdf";
+import { assertHasText, renderLinesToPdf, stripXmlIllegalChars } from "./pdf";
 
 const CELL_SEPARATOR = "    ";
 const MAX_SHEET_NAME_LENGTH = 31;
@@ -84,6 +84,7 @@ export async function pdfToXlsxBuffer(buffer: Buffer): Promise<Buffer> {
 
     if (workbook.worksheets.length === 0) {
       const textResult = await parser.getText({ cellSeparator: "\t" });
+      assertHasText(textResult.pages);
       for (const page of textResult.pages) {
         const sheet = addSheet(`Page ${page.num}`);
         const rows = stripXmlIllegalChars(page.text)

@@ -2,7 +2,7 @@ import JSZip from "jszip";
 import { randomUUID } from "crypto";
 import { PDFParse } from "pdf-parse";
 import type { RenderLine } from "./types";
-import { renderLinesToPdf, stripXmlIllegalChars } from "./pdf";
+import { assertHasText, renderLinesToPdf, stripXmlIllegalChars } from "./pdf";
 import { escapeHtml, htmlToPlainText } from "./html";
 
 function parseAttrs(tag: string): Record<string, string> {
@@ -209,6 +209,7 @@ export async function pdfToEpubBuffer(buffer: Buffer): Promise<Buffer> {
 
   try {
     const { pages } = await parser.getText();
+    assertHasText(pages);
     chapters = pages.map((page, index) => {
       const text = stripXmlIllegalChars(page.text).trim();
       const paragraphs = text

@@ -2,7 +2,7 @@ import PptxGenJS from "pptxgenjs";
 import JSZip from "jszip";
 import { PDFParse } from "pdf-parse";
 import type { RenderLine } from "./types";
-import { renderLinesToPdf, stripXmlIllegalChars } from "./pdf";
+import { assertHasText, renderLinesToPdf, stripXmlIllegalChars } from "./pdf";
 
 export async function pdfToPptxBuffer(buffer: Buffer): Promise<Buffer> {
   const parser = new PDFParse({ data: buffer });
@@ -10,6 +10,7 @@ export async function pdfToPptxBuffer(buffer: Buffer): Promise<Buffer> {
 
   try {
     const { pages } = await parser.getText();
+    assertHasText(pages);
 
     for (const page of pages) {
       const slide = pptx.addSlide();
