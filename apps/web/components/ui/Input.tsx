@@ -37,8 +37,8 @@ export default function Input({
           aria-invalid={error ? true : undefined}
           aria-describedby={note ? noteId : undefined}
           className={cn(
-            "min-h-11 w-full rounded-lg border bg-surface-elevated px-3.5 py-2 text-base text-ink transition-colors placeholder:text-ink-muted",
-            "focus:outline-2 focus:outline-offset-0 focus:outline-ember",
+            "min-h-11 w-full rounded-lg border bg-surface-elevated px-3.5 py-2 text-base sm:min-h-12 text-ink transition-colors placeholder:text-ink-muted",
+            "focus:outline-2 focus:outline-offset-0 focus:outline-ember-deep",
             error ? "border-danger" : "border-line-strong",
             adornment && "pr-12",
             className

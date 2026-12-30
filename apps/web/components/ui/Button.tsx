@@ -6,17 +6,17 @@ type Variant = "primary" | "secondary" | "danger" | "ghost";
 type Size = "sm" | "md" | "lg";
 
 const VARIANT_CLASSES: Record<Variant, string> = {
-  primary: "bg-ember text-on-ember enabled:hover:bg-ember-deep [a&]:hover:bg-ember-deep",
+  primary: "wipe bg-ember text-on-ember",
   secondary:
-    "border border-line-strong bg-surface-elevated text-ink enabled:hover:bg-hover [a&]:hover:bg-hover",
+    "wipe border border-line-strong bg-surface-elevated text-ink",
   danger: "bg-danger text-on-danger enabled:hover:opacity-90",
   ghost: "text-ink-muted enabled:hover:bg-hover enabled:hover:text-ink [a&]:hover:bg-hover [a&]:hover:text-ink",
 };
 
 const SIZE_CLASSES: Record<Size, string> = {
-  sm: "min-h-9 px-3 text-sm",
-  md: "min-h-11 px-4 text-[15px]",
-  lg: "min-h-13 px-6 text-base",
+  sm: "min-h-10 px-3.5 text-sm",
+  md: "min-h-11 px-4 sm:min-h-12 sm:px-5 text-[15px]",
+  lg: "min-h-12 px-5 sm:min-h-14 sm:px-7 text-base",
 };
 
 function buttonClass(variant: Variant, size: Size, className?: string) {

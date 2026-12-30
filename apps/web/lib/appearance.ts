@@ -165,7 +165,7 @@ export function randomAppearanceColors(): AppearanceColors {
 const OVERRIDE_PROPERTIES = ["--surface", "--surface-elevated", "--ember", "--ember-deep", "--ember-soft", "--on-ember", "--ink"];
 
 const WHITE = "#ffffff";
-const NEAR_BLACK = "#14161a";
+const NEAR_BLACK = "#10272a";
 
 /** Label color for an accent-filled button: white where it's readable, near-black on lighter accents. */
 function textOnAccent(accent: string): string {

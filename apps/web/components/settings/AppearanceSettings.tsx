@@ -33,7 +33,7 @@ function PresetSwatch({ preset }: { preset: AppearancePreset }) {
       <span
         className={cn(
           "block h-8 w-8 rounded-full border border-line",
-          preset.key === "dark" ? "bg-[#121316]" : "bg-white"
+          preset.key === "dark" ? "bg-[#0b1b1d]" : "bg-white"
         )}
       />
     );
@@ -198,7 +198,7 @@ export default function AppearanceSettings({
                 <span
                   className={cn(
                     "rounded-full p-0.5 ring-2 transition",
-                    active ? "ring-ember" : "ring-transparent"
+                    active ? "ring-ember-deep" : "ring-transparent"
                   )}
                 >
                   <PresetSwatch preset={preset} />

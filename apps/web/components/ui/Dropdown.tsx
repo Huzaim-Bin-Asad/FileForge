@@ -137,7 +137,7 @@ export default function Dropdown({
         aria-labelledby={`${baseId}-label ${baseId}`}
         onClick={() => (open ? close(false) : openAt(selectedIndex >= 0 ? selectedIndex : 0))}
         onKeyDown={handleTriggerKeyDown}
-        className="inline-flex w-full items-center justify-between gap-2 min-h-10 rounded-lg border border-line-strong bg-surface-elevated px-3.5 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-hover"
+        className="inline-flex w-full items-center justify-between gap-2 min-h-11 rounded-lg border border-line-strong bg-surface-elevated px-3.5 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-hover"
       >
         <span className="truncate">{selectedLabel}</span>
         <ChevronDown

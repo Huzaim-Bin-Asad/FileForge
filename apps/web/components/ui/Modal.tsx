@@ -81,11 +81,11 @@ function Dialog({ onClose, title, description, children, size = "md" }: Omit<Mod
       >
         <div className="mb-4 flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <h2 id={`${id}-title`} className="text-lg font-semibold text-ink">
+            <h2 id={`${id}-title`} className="type-display text-2xl sm:text-3xl text-ink">
               {title}
             </h2>
             {description ? (
-              <p id={`${id}-desc`} className="mt-0.5 text-sm break-words text-ink-muted">
+              <p id={`${id}-desc`} className="mt-2 text-sm break-words text-ink-muted">
                 {description}
               </p>
             ) : null}

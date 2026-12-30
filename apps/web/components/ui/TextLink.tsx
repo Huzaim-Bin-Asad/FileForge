@@ -6,7 +6,7 @@ export default function TextLink({ className, ...props }: ComponentProps<typeof 
   return (
     <Link
       className={cn(
-        "shrink-0 text-sm font-medium text-ember underline underline-offset-3 hover:text-ember-deep",
+        "shrink-0 text-sm font-medium text-ember-deep underline underline-offset-3 hover:text-ink",
         className
       )}
       {...props}

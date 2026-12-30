@@ -33,7 +33,7 @@ export default function Segmented<T extends string>({
         <label
           key={o.value}
           className={cn(
-            "relative grid min-h-9 place-items-center rounded-md px-3 text-center text-sm font-medium whitespace-nowrap transition-colors has-focus-visible:outline-2 has-focus-visible:outline-ember",
+            "relative grid min-h-9 place-items-center rounded-md px-3 text-center text-sm font-medium whitespace-nowrap transition-colors has-focus-visible:outline-2 has-focus-visible:outline-ember-deep",
             o.value === value ? "text-surface-elevated" : "text-ink-muted hover:text-ink"
           )}
         >
