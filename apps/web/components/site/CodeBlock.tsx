@@ -2,9 +2,31 @@
 
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
+import { highlightLine, type TokenKind } from "@/lib/highlight";
+import { cn } from "@/lib/utils";
+
+const COLORS: Record<TokenKind, string> = {
+  comment: "text-code-comment",
+  string: "text-code-string",
+  key: "text-code-key",
+  command: "font-semibold text-code-command",
+  flag: "text-code-flag",
+  variable: "text-code-variable",
+  url: "text-code-url",
+  number: "text-code-flag",
+};
 
 /** A copyable snippet. `code` is what gets copied, so it's always exactly what's shown. */
-export default function CodeBlock({ title, code }: { title: string; code: string }) {
+export default function CodeBlock({
+  title,
+  code,
+  className,
+}: {
+  title: string;
+  code: string;
+  className?: string;
+}) {
+  const lines = code.split("\n");
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
 
   async function copy() {
@@ -18,8 +40,8 @@ export default function CodeBlock({ title, code }: { title: string; code: string
   }
 
   return (
-    <figure className="min-w-0 overflow-hidden rounded-xl bg-code text-code-ink">
-      <figcaption className="flex items-center justify-between gap-3 border-b border-white/15 py-1.5 pr-2 pl-4 text-sm">
+    <figure className={cn("min-w-0 overflow-hidden rounded-xl bg-code text-code-ink", className)}>
+      <figcaption className="flex items-center justify-between gap-3 border-b border-white/15 py-1 pr-2 pl-4 sm:py-2 sm:pl-5 text-sm font-medium">
         {title}
         <button
           type="button"
@@ -34,8 +56,19 @@ export default function CodeBlock({ title, code }: { title: string; code: string
         </button>
       </figcaption>
       {/* Focusable so a keyboard can scroll a long line into view. */}
-      <pre tabIndex={0} className="overflow-x-auto p-4 font-mono text-[13px] leading-relaxed focus-visible:-outline-offset-2 focus-visible:outline-white">
-        <code>{code}</code>
+      <pre tabIndex={0} className="overflow-x-auto px-4 py-3.5 font-mono text-[12.5px] leading-[1.7] sm:p-5 sm:text-[14px] sm:leading-[1.8] focus-visible:-outline-offset-2 focus-visible:outline-white">
+        <code className={cn(lines.length > 1 && "numbered")}>
+          {lines.map((line, i) => (
+            <span key={i} className="line">
+              {highlightLine(line).map((t, j) => (
+                <span key={j} className={t.kind && COLORS[t.kind]}>
+                  {t.text}
+                </span>
+              ))}
+              {i < lines.length - 1 ? "\n" : null}
+            </span>
+          ))}
+        </code>
       </pre>
     </figure>
   );

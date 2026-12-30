@@ -1,6 +1,6 @@
 /** The API walkthrough, shared by the landing page, /docs and /api-keys. */
 export function apiExamples(baseUrl: string) {
-  return {
+  const steps = {
     submit: `curl ${baseUrl}/api/v1/convert \\
   -H "Authorization: Bearer $FILEFORGE_KEY" \\
   -F "file=@report.pdf" \\
@@ -14,6 +14,10 @@ export function apiExamples(baseUrl: string) {
     download: `curl ${baseUrl}/api/v1/conversions/$CONVERSION_ID/download \\
   -H "Authorization: Bearer $FILEFORGE_KEY" \\
   -o report.docx`,
+  };
+  return {
+    ...steps,
+    walkthrough: `# 1. Send the file\n${steps.submit}\n\n# 2. Check on the job\n${steps.poll}\n\n# 3. Download the result\n${steps.download}`,
   };
 }
 
