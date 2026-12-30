@@ -1,4 +1,4 @@
-import { CONVERSION_PAIRS } from "@/lib/converters/catalog";
+import { getTargetsForExtension } from "@/lib/converters/catalog";
 
 /**
  * One entry per conversion direction, for the public tool pages and the
@@ -31,7 +31,10 @@ export const FORMAT_NAMES: Record<string, string> = {
 const SCANS = "Scanned pages. They are pictures, so there is no text to read";
 const LATIN_ONLY = "Characters outside Western European alphabets, which print as “?”";
 
-const DETAILS: Record<string, Pick<Tool, "summary" | "kept" | "notKept">> = {
+type Details = Pick<Tool, "summary" | "kept" | "notKept">;
+
+/** Directions into and out of PDF, which each have a converter of their own. */
+const PDF_DETAILS: Record<string, Details> = {
   "pdf-docx": {
     summary: "The text of the PDF as paragraphs you can edit.",
     kept: ["All selectable text, in reading order", "Paragraph breaks"],
@@ -43,7 +46,7 @@ const DETAILS: Record<string, Pick<Tool, "summary" | "kept" | "notKept">> = {
       "Each table drawn with grid lines, on its own sheet",
       "If no table is found, each page’s text on its own sheet",
     ],
-    notKept: ["Formulas, colors and number formats", SCANS],
+    notKept: ["Text outside the tables, if the PDF has any tables", "Formulas, colors and number formats", SCANS],
   },
   "pdf-pptx": {
     summary: "One slide per page, with that page’s text on it.",
@@ -74,16 +77,6 @@ const DETAILS: Record<string, Pick<Tool, "summary" | "kept" | "notKept">> = {
     summary: "Headings, lists and paragraphs on US Letter pages.",
     kept: ["Heading levels, as larger bold text", "Bulleted and numbered lists", "Paragraphs"],
     notKept: ["Images, fonts, bold and italic", "Table layout. Cell text is kept", LATIN_ONLY],
-  },
-  "docx-md": {
-    summary: "Clean Markdown with headings, lists and emphasis.",
-    kept: ["Heading levels", "Bulleted and numbered lists", "Bold and italic"],
-    notKept: ["Images, links and comments", "Table layout. Cell text is kept"],
-  },
-  "md-docx": {
-    summary: "A Word file that uses real heading styles.",
-    kept: ["Headings, as Word’s Heading 1 to 6", "Bulleted and numbered lists", "Paragraphs"],
-    notKept: ["Bold and italic", "Images and tables, which stay as Markdown source"],
   },
   "md-pdf": {
     summary: "Your notes as US Letter pages with sized headings.",
@@ -117,23 +110,99 @@ const DETAILS: Record<string, Pick<Tool, "summary" | "kept" | "notKept">> = {
   },
 };
 
+/** Everything else shares one converter, so what carries over depends only on the two formats. */
+const SUMMARIES: Record<string, string> = {
+  "docx-xlsx": "Tables become cells, and the rest goes one line to a row.",
+  "docx-pptx": "Each heading starts a slide, with its text and tables below.",
+  "docx-epub": "An e-book with a chapter for each main heading.",
+  "docx-html": "A clean web page with real headings, lists and tables.",
+  "docx-md": "Clean Markdown with headings, lists, tables and links.",
+  "docx-txt": "Just the words, with tables lined up in columns.",
+  "xlsx-docx": "Each sheet as a Word table under its own heading.",
+  "xlsx-pptx": "Each sheet as slides, with long tables split between them.",
+  "xlsx-epub": "Each sheet as a chapter with its table inside.",
+  "xlsx-html": "Each sheet as a table on one web page.",
+  "xlsx-md": "Each sheet as a Markdown table under its name.",
+  "xlsx-txt": "Each sheet as plain text, lined up in columns.",
+  "pptx-docx": "Each slide’s title and text, starting on a new page.",
+  "pptx-xlsx": "One sheet per slide, with tables in real cells.",
+  "pptx-epub": "One chapter per slide, named after its title.",
+  "pptx-html": "Every slide’s text on one long web page.",
+  "pptx-md": "Slide titles as headings, with the text below.",
+  "pptx-txt": "The words of every slide, in order.",
+  "epub-docx": "The whole book, with each chapter on a new page.",
+  "epub-xlsx": "One sheet per chapter, one line of text to a row.",
+  "epub-pptx": "Each chapter as slides, split wherever a heading falls.",
+  "epub-html": "The whole book as one web page.",
+  "epub-md": "Chapters as headings, with lists, tables and links.",
+  "epub-txt": "The whole book as plain text, in reading order.",
+  "html-docx": "The page’s headings, lists and tables, ready to edit.",
+  "html-xlsx": "The page’s tables in cells, and its text in rows.",
+  "html-pptx": "Each heading starts a slide, with its text and tables below.",
+  "html-epub": "An e-book with a chapter for each main heading.",
+  "html-md": "Clean Markdown with headings, lists, tables and links.",
+  "html-txt": "Just the words, without tags or scripts.",
+  "md-docx": "A Word file with real heading styles, lists and tables.",
+  "md-xlsx": "Tables become cells, and the rest goes one line to a row.",
+  "md-pptx": "Each heading starts a slide, with its text and tables below.",
+  "md-epub": "An e-book with a chapter for each main heading.",
+  "md-html": "A web page with real headings, lists, tables and links.",
+  "md-txt": "The words without the Markdown marks.",
+  "txt-docx": "Your paragraphs in Word, with lined-up columns as tables.",
+  "txt-xlsx": "One row per line, with lined-up columns in cells.",
+  "txt-pptx": "Your paragraphs on as many slides as they need.",
+  "txt-epub": "Your text as an e-book, in a single chapter.",
+  "txt-html": "Your paragraphs as a web page.",
+  "txt-md": "Your paragraphs, with lined-up columns as tables.",
+};
+
+/** What each source loses, wherever it goes. */
+const LOST: Record<string, string[]> = {
+  docx: ["Images, fonts and page layout", "Headers, footers and comments"],
+  xlsx: ["Formulas. Their results are kept", "Colors, charts and number formats, such as currency signs"],
+  pptx: ["Images, backgrounds and text positions", "Speaker notes"],
+  epub: ["Images, cover and fonts", "DRM-protected books cannot be opened"],
+  html: ["Images, styles and scripts", "Links to other pages of the same site. Their text is kept"],
+  md: ["Images", "Links to other files. Their text is kept"],
+  txt: ["Extra spaces inside a line, unless they line up columns"],
+};
+const STYLED = ["docx", "pptx", "epub", "html", "md"];
+
+function sharedDetails(from: string, to: string): Details {
+  const kept: string[] = [];
+  const notKept = [...LOST[from]!];
+
+  if (from === "xlsx") kept.push("Every sheet, under its own name", "Rows and columns, including formula results");
+  else if (from === "pptx") kept.push("Every slide in order, under its title");
+  else if (from === "epub") kept.push("Every chapter in reading order, under its title");
+  else if (from === "txt") kept.push("Every paragraph and line");
+
+  if (to === "xlsx") {
+    kept.push(from === "txt" ? "Columns lined up with tabs or spaces, as cells" : "Tables, as cells", "Numbers you can add up");
+    if (from !== "txt") kept.push("All other text, in reading order");
+  } else if (from === "txt") kept.push("Columns lined up with tabs or spaces, as tables");
+  else if (from !== "xlsx") {
+    kept.push(to === "txt" ? "All text in reading order" : from === "pptx" ? "Tables" : "Headings, lists and tables");
+    kept.push(to === "txt" ? "Tables, lined up in columns" : "Bold, italic and web links");
+  }
+
+  if (STYLED.includes(from) && !STYLED.includes(to)) notKept.push("Bold, italic and link addresses");
+  else if (STYLED.includes(from)) notKept.push("Bold, italic and links inside table cells");
+  if (to === "pptx") notKept.push("Files that would need more than 500 slides are turned down");
+  return { summary: SUMMARIES[`${from}-${to}`]!, kept, notKept };
+}
+
 const slugName = (ext: string) => FORMAT_NAMES[ext]!.toLowerCase();
 
-/** Fixed display order, most requested office formats first. */
-const ORDER = Object.keys(DETAILS);
-
-export const TOOLS: Tool[] = CONVERSION_PAIRS.flatMap(({ type, extensions: [a, b] }) =>
-  [
-    [a, b],
-    [b, a],
-  ].map(([from, to]) => ({
-    slug: `${slugName(from!)}-to-${slugName(to!)}`,
+export const TOOLS: Tool[] = Object.keys(FORMAT_NAMES).flatMap((from) =>
+  getTargetsForExtension(from).map(({ type, targetExt: to }) => ({
+    slug: `${slugName(from)}-to-${slugName(to)}`,
     type,
-    from: from!,
-    to: to!,
-    ...DETAILS[`${from}-${to}`]!,
+    from,
+    to,
+    ...(PDF_DETAILS[`${from}-${to}`] ?? sharedDetails(from, to)),
   }))
-).sort((x, y) => ORDER.indexOf(`${x.from}-${x.to}`) - ORDER.indexOf(`${y.from}-${y.to}`));
+);
 
 export function getTool(slug: string): Tool | undefined {
   return TOOLS.find((t) => t.slug === slug);

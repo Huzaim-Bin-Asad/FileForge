@@ -4,6 +4,10 @@ import { escapeHtml, htmlToPlainText } from "./html";
 import { extractDocxAsMarkdown, markdownToDocxBuffer } from "./word";
 import { xlsxToPdfBuffer, pdfToXlsxBuffer } from "./excel";
 import { pdfToPptxBuffer, pptxToPdfBuffer } from "./powerpoint";
+import { type Section, assertHasContent, plainText } from "./document";
+import { ConversionError } from "./errors";
+import { READERS } from "./readers";
+import { WRITERS } from "./writers";
 import { epubToPdfBuffer, pdfToEpubBuffer } from "./epub";
 import type { ConversionResult } from "./types";
 
@@ -85,16 +89,6 @@ export async function pdfToHtml(buffer: Buffer, filename: string): Promise<Conve
   return toResult(Buffer.from(html, "utf-8"), filename, "html");
 }
 
-export async function docxToMarkdown(buffer: Buffer, filename: string): Promise<ConversionResult> {
-  const markdown = await extractDocxAsMarkdown(buffer);
-  return toResult(Buffer.from(markdown, "utf-8"), filename, "md");
-}
-
-export async function markdownToDocx(buffer: Buffer, filename: string): Promise<ConversionResult> {
-  const docxBuffer = await markdownToDocxBuffer(decodeText(buffer));
-  return toResult(docxBuffer, filename, "docx");
-}
-
 export async function docxToPdf(buffer: Buffer, filename: string): Promise<ConversionResult> {
   const markdown = await extractDocxAsMarkdown(buffer);
   const blocks = parseMarkdown(markdown);
@@ -137,4 +131,43 @@ export async function epubToPdf(buffer: Buffer, filename: string): Promise<Conve
 export async function pdfToEpub(buffer: Buffer, filename: string): Promise<ConversionResult> {
   const epubBuffer = await pdfToEpubBuffer(buffer);
   return toResult(epubBuffer, filename, "epub");
+}
+
+/**
+ * The most table cells and lines of text to write into one file. Office files
+ * take far more memory to build than to read, and running out would take down
+ * other people's conversions too.
+ */
+const MAX_PARTS: Partial<Record<string, number>> = { docx: 50_000, xlsx: 250_000, pptx: 50_000 };
+
+function assertFits(sections: Section[], to: string): void {
+  const parts = sections
+    .flatMap((s) => s.blocks)
+    .reduce((n, b) => n + (b.type === "table" ? b.rows.length * b.rows[0]!.length : plainText(b.runs).split("\n").length), 0);
+  if (parts <= (MAX_PARTS[to] ?? Infinity)) return;
+  throw new ConversionError(`This file is too long to convert to ${to === "docx" ? "Word" : to === "xlsx" ? "Excel" : "PowerPoint"}. Split it into smaller files first.`, 422);
+}
+
+/** Any pair that doesn't involve PDF, which has the converters above because it needs layout. */
+export async function convertDocument(
+  buffer: Buffer,
+  filename: string,
+  from: string,
+  to: string
+): Promise<ConversionResult> {
+  let sections;
+  try {
+    sections = await READERS[from]!(buffer);
+  } catch (err) {
+    if (err instanceof ConversionError) throw err;
+    console.error(`Reading a .${from} file failed`, err);
+    throw new ConversionError(
+      `This file couldn’t be opened. It may be damaged, password-protected, or not really a .${from} file.`,
+      422
+    );
+  }
+  assertHasContent(sections);
+  assertFits(sections, to);
+  const name = filename.replace(/\.[^.]+$/, "") || "Converted document";
+  return toResult(await WRITERS[to]!(sections, name), filename, to as keyof typeof MIME_TYPES);
 }

@@ -1,29 +1,3 @@
-/**
- * Small, self-contained mirror of the pairs in lib/converters/registry.ts,
- * used only to attribute a conversion to one of the 8 supported pairs for
- * dashboard stats. Kept separate so the dashboard doesn't pull in every
- * converter implementation just to count usage.
- */
-const PAIRS: { key: string; exts: [string, string] }[] = [
-  { key: "txt-pdf", exts: ["txt", "pdf"] },
-  { key: "pdf-markdown", exts: ["pdf", "md"] },
-  { key: "pdf-html", exts: ["pdf", "html"] },
-  { key: "word-markdown", exts: ["docx", "md"] },
-  { key: "pdf-word", exts: ["pdf", "docx"] },
-  { key: "pdf-excel", exts: ["pdf", "xlsx"] },
-  { key: "pdf-powerpoint", exts: ["pdf", "pptx"] },
-  { key: "epub-pdf", exts: ["epub", "pdf"] },
-];
-
-export const SUPPORTED_PAIR_COUNT = PAIRS.length;
-
-export function pairKeyFor(sourceFormat: string, targetFormat: string): string | null {
-  const pair = PAIRS.find(
-    (p) => p.exts.includes(sourceFormat) && p.exts.includes(targetFormat)
-  );
-  return pair?.key ?? null;
-}
-
 /** Buckets items into `weeks` trailing weekly counts, most recent week last. */
 export function bucketWeeklyVolume(
   items: { createdAt: Date | string }[],

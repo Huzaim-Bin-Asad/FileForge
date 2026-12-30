@@ -5,7 +5,8 @@ export interface ConversionPair {
   labels: Record<string, string>;
 }
 
-export const CONVERSION_PAIRS: ConversionPair[] = [
+/** The older pairs, whose names in the API can't change. */
+const NAMED_PAIRS: ConversionPair[] = [
   { type: "txt-pdf", extensions: ["txt", "pdf"], labels: { txt: "TXT", pdf: "PDF" } },
   { type: "pdf-markdown", extensions: ["pdf", "md"], labels: { pdf: "PDF", md: "Markdown" } },
   { type: "pdf-html", extensions: ["pdf", "html"], labels: { pdf: "PDF", html: "HTML" } },
@@ -18,6 +19,34 @@ export const CONVERSION_PAIRS: ConversionPair[] = [
     labels: { pdf: "PDF", pptx: "PowerPoint" },
   },
   { type: "epub-pdf", extensions: ["epub", "pdf"], labels: { epub: "EPUB", pdf: "PDF" } },
+];
+
+/** Every format, in the order they are listed, with its name in a pair's type. */
+const FORMATS = [
+  { ext: "pdf", name: "pdf", label: "PDF" },
+  { ext: "docx", name: "word", label: "Word" },
+  { ext: "xlsx", name: "excel", label: "Excel" },
+  { ext: "pptx", name: "powerpoint", label: "PowerPoint" },
+  { ext: "epub", name: "epub", label: "EPUB" },
+  { ext: "html", name: "html", label: "HTML" },
+  { ext: "md", name: "markdown", label: "Markdown" },
+  { ext: "txt", name: "txt", label: "TXT" },
+];
+
+const isPair = (pair: ConversionPair, a: string, b: string) => pair.extensions.includes(a) && pair.extensions.includes(b);
+
+/** Any format to any other: the older pairs, then the rest. */
+export const CONVERSION_PAIRS: ConversionPair[] = [
+  ...NAMED_PAIRS,
+  ...FORMATS.flatMap((a, i) =>
+    FORMATS.slice(i + 1)
+      .filter((b) => !NAMED_PAIRS.some((pair) => isPair(pair, a.ext, b.ext)))
+      .map((b): ConversionPair => ({
+        type: `${a.name}-${b.name}`,
+        extensions: [a.ext, b.ext],
+        labels: { [a.ext]: a.label, [b.ext]: b.label },
+      }))
+  ),
 ];
 
 /** "htm" is accepted as an input alongside "html" but isn't its own pair. */
@@ -37,14 +66,10 @@ export function normalizeExtension(ext: string): string {
 /** Given an uploaded file's extension, what can it be converted to? */
 export function getTargetsForExtension(ext: string): ConversionTarget[] {
   const normalized = normalizeExtension(ext);
-  const targets: ConversionTarget[] = [];
-  for (const pair of CONVERSION_PAIRS) {
-    const idx = pair.extensions.indexOf(normalized);
-    if (idx === -1) continue;
-    const targetExt = pair.extensions[1 - idx]!;
-    targets.push({ type: pair.type, targetExt, targetLabel: pair.labels[targetExt]! });
-  }
-  return targets;
+  return FORMATS.flatMap(({ ext: targetExt, label }) => {
+    const pair = targetExt !== normalized && CONVERSION_PAIRS.find((p) => isPair(p, normalized, targetExt));
+    return pair ? [{ type: pair.type, targetExt, targetLabel: label }] : [];
+  });
 }
 
 /**

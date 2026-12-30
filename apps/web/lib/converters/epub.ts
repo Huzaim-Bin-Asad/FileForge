@@ -29,7 +29,7 @@ function resolvePath(baseDir: string, href: string): string {
  * each chapter's XHTML in reading order. Not a full OPF/NCX parser, mirrors
  * the regex-based approach already used for PPTX/DOCX elsewhere in this set.
  */
-export async function extractEpubAsPdfLines(buffer: Buffer): Promise<RenderLine[]> {
+export async function readEpubChapters(buffer: Buffer): Promise<string[]> {
   const zip = await JSZip.loadAsync(buffer);
 
   const containerXml = await zip.file("META-INF/container.xml")?.async("string");
@@ -63,13 +63,15 @@ export async function extractEpubAsPdfLines(buffer: Buffer): Promise<RenderLine[
     .map((idref) => manifest.get(idref))
     .filter((path): path is string => Boolean(path));
 
+  const chapters = await Promise.all(spine.map((path) => zip.file(path)?.async("string")));
+  return chapters.filter((html) => html !== undefined);
+}
+
+export async function extractEpubAsPdfLines(buffer: Buffer): Promise<RenderLine[]> {
+  const chapters = await readEpubChapters(buffer);
   const lines: RenderLine[] = [];
 
-  for (const [index, path] of spine.entries()) {
-    const file = zip.file(path);
-    if (!file) continue;
-    const html = await file.async("string");
-
+  for (const [index, html] of chapters.entries()) {
     const titleMatch =
       html.match(/<title>([\s\S]*?)<\/title>/i) ?? html.match(/<h[12][^>]*>([\s\S]*?)<\/h[12]>/i);
     const title = titleMatch ? htmlToPlainText(titleMatch[1]!).trim() : "";
@@ -107,28 +109,25 @@ export async function epubToPdfBuffer(buffer: Buffer): Promise<Buffer> {
   return renderLinesToPdf(lines);
 }
 
-interface EpubChapter {
+export interface EpubChapter {
   title: string;
-  paragraphs: string[];
+  /** Well-formed XHTML that goes under the title. */
+  body: string;
 }
 
 function buildEpubXhtml(chapter: EpubChapter): string {
-  const body = chapter.paragraphs
-    .map((paragraph) => `  <p>${escapeHtml(paragraph).replace(/\n/g, "<br/>")}</p>`)
-    .join("\n");
-
   return `<?xml version="1.0" encoding="UTF-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head><title>${escapeHtml(chapter.title)}</title></head>
 <body>
   <h1>${escapeHtml(chapter.title)}</h1>
-${body}
+${chapter.body}
 </body>
 </html>
 `;
 }
 
-async function buildEpubBuffer(chapters: EpubChapter[]): Promise<Buffer> {
+export async function buildEpubBuffer(chapters: EpubChapter[], title = "Converted document"): Promise<Buffer> {
   const zip = new JSZip();
   const bookId = `urn:uuid:${randomUUID()}`;
   const modified = new Date().toISOString().replace(/\.\d+Z$/, "Z");
@@ -160,7 +159,7 @@ async function buildEpubBuffer(chapters: EpubChapter[]): Promise<Buffer> {
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="BookId">
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
     <dc:identifier id="BookId">${bookId}</dc:identifier>
-    <dc:title>Converted document</dc:title>
+    <dc:title>${escapeHtml(title)}</dc:title>
     <dc:language>en</dc:language>
     <meta property="dcterms:modified">${modified}</meta>
   </metadata>
@@ -200,7 +199,7 @@ ${navItems}
     zip.file(`OEBPS/chapter${i + 1}.xhtml`, buildEpubXhtml(chapter));
   });
 
-  return zip.generateAsync({ type: "nodebuffer" });
+  return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
 }
 
 export async function pdfToEpubBuffer(buffer: Buffer): Promise<Buffer> {
@@ -216,14 +215,17 @@ export async function pdfToEpubBuffer(buffer: Buffer): Promise<Buffer> {
         .split(/\n{2,}/)
         .map((paragraph) => paragraph.trim())
         .filter(Boolean);
-      return { title: `Page ${index + 1}`, paragraphs: paragraphs.length ? paragraphs : [""] };
+      const body = (paragraphs.length ? paragraphs : [""])
+        .map((paragraph) => `  <p>${escapeHtml(paragraph).replace(/\n/g, "<br/>")}</p>`)
+        .join("\n");
+      return { title: `Page ${index + 1}`, body };
     });
   } finally {
     await parser.destroy();
   }
 
   if (chapters.length === 0) {
-    chapters = [{ title: "Page 1", paragraphs: [""] }];
+    chapters = [{ title: "Page 1", body: "  <p></p>" }];
   }
 
   return buildEpubBuffer(chapters);
