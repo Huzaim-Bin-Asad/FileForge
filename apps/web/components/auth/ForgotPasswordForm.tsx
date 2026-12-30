@@ -60,7 +60,7 @@ export default function ForgotPasswordForm() {
         Send reset link
       </Button>
       <p className="text-center text-sm text-ink-muted">
-        <Link href="/login" className="font-medium text-ember underline underline-offset-3 hover:text-ember-deep">
+        <Link href="/login" className="font-medium text-ember-deep underline underline-offset-3 hover:text-ink">
           Back to log in
         </Link>
       </p>

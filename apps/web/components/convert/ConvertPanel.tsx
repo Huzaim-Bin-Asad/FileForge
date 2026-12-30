@@ -135,11 +135,11 @@ export default function ConvertPanel({
 
   return (
     <>
-      <div className="dog-ear rounded-xl border border-line-strong bg-surface-elevated p-4 pt-12 sm:p-7 sm:pt-12">
+      <div className="dog-ear rounded-xl border border-line-strong bg-surface-elevated p-3 pt-8 sm:p-7 sm:pt-12">
         {!file ? (
           <FileDropzone onFileSelect={select} />
         ) : (
-          <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-4 sm:gap-6">
             <SelectedFile
               file={file}
               problem={problem}
@@ -192,7 +192,7 @@ export default function ConvertPanel({
               {rows.map((a) => (
                 <li key={a.key} className="row-in flex min-h-14 items-center gap-3 py-2">
                   {a.status === "processing" ? (
-                    <Loader2 className="h-5 w-5 shrink-0 animate-spin text-ember" aria-hidden="true" />
+                    <Loader2 className="h-5 w-5 shrink-0 animate-spin text-ember-deep" aria-hidden="true" />
                   ) : a.status === "completed" ? (
                     <CheckCircle2 className="h-5 w-5 shrink-0 text-success" aria-hidden="true" />
                   ) : (

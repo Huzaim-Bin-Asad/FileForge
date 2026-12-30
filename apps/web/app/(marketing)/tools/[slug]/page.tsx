@@ -4,9 +4,11 @@ import { notFound } from "next/navigation";
 import { Check, Minus } from "lucide-react";
 import QuickConvert from "@/components/convert/QuickConvert";
 import { FormatPair } from "@/components/convert/FormatIcon";
+import { PageBand, container } from "@/components/site/Section";
 import { getSessionUser } from "@/lib/auth/session";
 import { FORMAT_NAMES, TOOLS, getTool, toolName } from "@/lib/tools";
 import { MAX_UPLOAD_LABEL } from "@/lib/uploadLimits";
+import { cn } from "@/lib/utils";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -33,67 +35,64 @@ export default async function ToolPage({ params }: Props) {
   ].slice(0, 6);
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-16">
-      <div className="grid items-center gap-8 lg:grid-cols-[1fr_1.1fr] lg:gap-14">
-        <div>
-          <h1 className="type-wide text-4xl leading-[1.06] font-bold text-ink sm:text-5xl">
-            Convert {FORMAT_NAMES[tool.from]} to {FORMAT_NAMES[tool.to]}
-          </h1>
-          <p className="mt-4 max-w-md text-lg leading-relaxed text-ink-muted">
-            {tool.summary} Free, with no account.
-          </p>
-        </div>
+    <>
+      <PageBand
+        title={`${FORMAT_NAMES[tool.from]} to ${FORMAT_NAMES[tool.to]}`}
+        intro={`${tool.summary} Free, with no account.`}
+      >
         {/* Keyed so a half-finished conversion doesn't follow you to another tool. */}
         <QuickConvert key={tool.slug} from={tool.from} to={tool.to} signedIn={user !== null} />
-      </div>
+      </PageBand>
 
-      <div className="mt-16 grid gap-10 border-t border-line pt-12 md:grid-cols-2 lg:gap-14">
-        <section aria-labelledby="kept">
-          <h2 id="kept" className="text-xl font-semibold text-ink">
-            What carries over
+      <div className={cn(container, "py-9 sm:py-20")}>
+        <div className="grid gap-8 sm:gap-12 md:grid-cols-2 lg:gap-16">
+          <section aria-labelledby="kept">
+            <h2 id="kept" className="type-display border-b-2 border-ink pb-3 text-[1.75rem] sm:pb-4 sm:text-4xl text-ink">
+              What carries over
+            </h2>
+            <ul className="divide-y divide-line">
+              {tool.kept.map((item) => (
+                <li key={item} className="flex gap-3 py-2.5 text-[15px] text-ink sm:py-4 sm:text-base">
+                  <Check className="mt-1 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section aria-labelledby="not-kept">
+            <h2 id="not-kept" className="type-display border-b-2 border-ink pb-3 text-[1.75rem] sm:pb-4 sm:text-4xl text-ink">
+              What doesn’t
+            </h2>
+            <ul className="divide-y divide-line">
+              {tool.notKept.map((item) => (
+                <li key={item} className="flex gap-3 py-2.5 text-[15px] text-ink sm:py-4 sm:text-base">
+                  <Minus className="mt-1 h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+
+        <section aria-labelledby="related" className="mt-10 sm:mt-20">
+          <h2 id="related" className="type-display text-[1.75rem] sm:text-4xl text-ink">
+            Related conversions
           </h2>
-          <ul className="mt-4 space-y-3">
-            {tool.kept.map((item) => (
-              <li key={item} className="flex gap-3 text-ink">
-                <Check className="mt-1 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
-                {item}
+          <ul className="mt-4 grid gap-2 sm:mt-6 sm:gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {related.map((t) => (
+              <li key={t.slug}>
+                <Link
+                  href={`/tools/${t.slug}`}
+                  className="wipe group flex min-h-12 items-center gap-3 sm:min-h-16 sm:gap-4 rounded-lg border border-line bg-surface-elevated px-3 text-[15px] font-semibold text-ink sm:px-4 sm:text-base"
+                >
+                  <FormatPair from={t.from} to={t.to} />
+                  {toolName(t)}
+                </Link>
               </li>
             ))}
           </ul>
         </section>
-        <section aria-labelledby="not-kept">
-          <h2 id="not-kept" className="text-xl font-semibold text-ink">
-            What doesn’t
-          </h2>
-          <ul className="mt-4 space-y-3">
-            {tool.notKept.map((item) => (
-              <li key={item} className="flex gap-3 text-ink">
-                <Minus className="mt-1 h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
-                {item}
-              </li>
-            ))}
-          </ul>
-        </section>
       </div>
-
-      <section aria-labelledby="related" className="mt-14 border-t border-line pt-12">
-        <h2 id="related" className="text-xl font-semibold text-ink">
-          Related conversions
-        </h2>
-        <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {related.map((t) => (
-            <li key={t.slug}>
-              <Link
-                href={`/tools/${t.slug}`}
-                className="group flex min-h-14 items-center gap-3 rounded-lg border border-line bg-surface-elevated px-3 font-medium text-ink transition-colors hover:border-line-strong hover:bg-hover"
-              >
-                <FormatPair from={t.from} to={t.to} />
-                {toolName(t)}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </div>
+    </>
   );
 }

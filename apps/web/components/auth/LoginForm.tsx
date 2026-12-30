@@ -141,7 +141,7 @@ export default function LoginForm({ next, error: initialError, challenge }: Logi
         <div className="flex justify-end">
           <Link
             href="/forgot-password"
-            className="text-sm font-medium text-ember underline underline-offset-3 hover:text-ember-deep"
+            className="text-sm font-medium text-ember-deep underline underline-offset-3 hover:text-ink"
           >
             Forgot password?
           </Link>
@@ -151,7 +151,7 @@ export default function LoginForm({ next, error: initialError, challenge }: Logi
         </Button>
         <p className="text-center text-sm text-ink-muted">
           Don&apos;t have an account?{" "}
-          <Link href="/signup" className="font-medium text-ember underline underline-offset-3 hover:text-ember-deep">
+          <Link href="/signup" className="font-medium text-ember-deep underline underline-offset-3 hover:text-ink">
             Sign up
           </Link>
         </p>

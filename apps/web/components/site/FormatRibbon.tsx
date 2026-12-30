@@ -26,7 +26,7 @@ const TRACK = [...SHEETS, ...SHEETS, ...SHEETS];
 export default function FormatRibbon() {
   const [paused, setPaused] = useState(false);
   return (
-    <div data-paused={paused || undefined} className="ribbon relative h-36 overflow-hidden border-t border-line sm:h-44">
+    <div data-paused={paused || undefined} className="ribbon relative h-28 overflow-hidden border-y border-line sm:h-52">
       <div aria-hidden="true">
         <div className="absolute inset-0">
           {[0, 1].map((side) => (
@@ -34,15 +34,14 @@ export default function FormatRibbon() {
               <div className="ribbon-track">
                 {TRACK.map((pair, i) => (
                   <span key={i}>
-                    <FormatIcon ext={pair[side]!} className="h-18 sm:h-22" />
+                    <FormatIcon ext={pair[side]!} className="h-14 sm:h-28" />
                   </span>
                 ))}
               </div>
             </div>
           ))}
         </div>
-        <span className="absolute inset-y-0 left-1/2 -ml-px w-0.5 bg-ember ring-2 ring-surface" />
-        <span className="ribbon-flare absolute inset-y-0 left-1/2 -ml-10 w-20 bg-[radial-gradient(closest-side,color-mix(in_srgb,var(--ember)_55%,transparent),transparent)]" />
+        <span className="absolute inset-y-0 left-1/2 -ml-px w-[3px] bg-ember ring-2 ring-surface" />
       </div>
       <IconButton
         label={paused ? "Play animation" : "Pause animation"}

@@ -12,7 +12,7 @@ export default function GoogleButton({
   return (
     <a
       href={href}
-      className="flex w-full items-center justify-center gap-3 min-h-11 rounded-lg border border-line-strong bg-surface-elevated px-5 text-[15px] font-semibold text-ink transition-colors hover:bg-hover"
+      className="flex w-full items-center justify-center gap-3 min-h-12 rounded-lg border border-line-strong bg-surface-elevated px-5 text-[15px] font-semibold text-ink transition-colors hover:bg-hover"
     >
       <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
         <path

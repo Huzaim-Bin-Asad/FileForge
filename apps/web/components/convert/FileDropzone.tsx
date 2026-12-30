@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
+import { useState, type DragEvent, type ReactNode } from "react";
 import { Upload, X } from "lucide-react";
 import { iconButtonClass } from "@/components/ui/Button";
 import FormatIcon from "@/components/convert/FormatIcon";
@@ -39,19 +39,10 @@ export function FilePicker({
     if (dropped) onFileSelect(dropped);
   }
 
-  /** Tells the `heat` glow where the pointer is, without re-rendering. */
-  function track(e: MouseEvent<HTMLElement>) {
-    const box = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty("--mx", `${e.clientX - box.left}px`);
-    e.currentTarget.style.setProperty("--my", `${e.clientY - box.top}px`);
-  }
-
   return (
     <label
-      onPointerMove={track}
       onDragOver={(e) => {
         e.preventDefault();
-        track(e);
         setDragging(true);
       }}
       onDragLeave={(e) => {
@@ -61,7 +52,7 @@ export function FilePicker({
       onDrop={handleDrop}
       data-dragging={dragging || undefined}
       className={cn(
-        "transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ember",
+        "transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ember-deep",
         className
       )}
     >
@@ -99,18 +90,18 @@ export default function FileDropzone({
     <FilePicker
       onFileSelect={onFileSelect}
       accept={accept}
-      className="heat group flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-line-strong px-5 py-10 text-center hover:border-ember data-dragging:border-ember data-dragging:border-solid data-dragging:bg-ember-soft sm:py-12"
+      className="group flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-line-strong px-4 py-6 text-center hover:border-ink data-dragging:border-ember-deep data-dragging:border-solid data-dragging:bg-ember-soft sm:py-12"
     >
-      <span className="sheet-fan mb-5" aria-hidden="true">
+      <span className="sheet-fan mb-3 sm:mb-5" aria-hidden="true">
         {sheets.map((ext, i) => (
-          <FormatIcon key={i} ext={ext} className="h-16" />
+          <FormatIcon key={i} ext={ext} className="h-12 sm:h-16" />
         ))}
       </span>
-      <span className="text-xl font-semibold text-ink">{title}</span>
-      <span className="mt-1.5 max-w-xs text-[15px] text-ink-muted">
+      <span className="type-display text-2xl sm:text-3xl text-ink">{title}</span>
+      <span className="mt-1 max-w-xs text-sm sm:mt-1.5 sm:text-[15px] text-ink-muted">
         {formats}, up to {MAX_UPLOAD_LABEL}
       </span>
-      <span className="mt-6 inline-flex min-h-12 items-center gap-2 rounded-lg bg-ember px-5 font-semibold text-on-ember transition-colors group-hover:bg-ember-deep">
+      <span className="mt-4 wipe wipe-with inline-flex min-h-12 sm:mt-6 sm:min-h-13 items-center gap-2 rounded-lg bg-ember px-6 font-semibold text-on-ember">
         <Upload className="h-4.5 w-4.5" aria-hidden="true" />
         Choose a file
       </span>

@@ -24,7 +24,7 @@ export default function StatRow({ stats }: { stats: Stat[] }) {
         <div
           key={s.label}
           className={cn(
-            "min-w-0 border-line p-4 sm:p-6",
+            "min-w-0 border-line p-3.5 sm:p-6",
             i % 2 === 1 && "border-l",
             i >= 2 && "border-t lg:border-t-0",
             i === 2 && "lg:border-l"
@@ -35,7 +35,7 @@ export default function StatRow({ stats }: { stats: Stat[] }) {
             <span
               key={s.value}
               style={{ animationDelay: `${i * 50}ms` }}
-              className="row-in mt-1 block text-2xl font-bold text-ink sm:text-3xl"
+              className="row-in type-display mt-1 mb-1 block text-3xl sm:my-2 text-ink sm:text-5xl"
             >
               {s.value}
             </span>

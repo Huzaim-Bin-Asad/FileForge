@@ -28,9 +28,9 @@ export default function TargetPicker({
               key={t.type}
               style={{ animationDelay: `${i * 30}ms` }}
               className={cn(
-                "row-in flex min-h-12 min-w-0 items-center gap-2.5 rounded-lg border px-3 text-[15px] font-medium text-ink transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ember",
+                "row-in flex min-h-11 min-w-0 items-center gap-2 sm:min-h-12 sm:gap-2.5 rounded-lg border px-2.5 text-sm sm:px-3 sm:text-[15px] font-medium text-ink transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ember-deep",
                 active
-                  ? "border-ember bg-ember-soft ring-1 ring-ember"
+                  ? "border-ember-deep bg-ember-soft ring-1 ring-ember-deep"
                   : "border-line-strong bg-surface-elevated hover:bg-hover"
               )}
             >

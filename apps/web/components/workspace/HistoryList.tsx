@@ -122,7 +122,7 @@ export default function HistoryList({
           onChange={(e) => search(e.target.value)}
           placeholder="Search by filename"
           aria-label="Search by filename"
-          className="min-h-10 min-w-0 flex-1 rounded-lg border border-line-strong bg-surface-elevated px-3.5 text-base text-ink placeholder:text-ink-muted"
+          className="min-h-11 min-w-0 flex-1 rounded-lg border border-line-strong bg-surface-elevated px-3.5 text-base text-ink placeholder:text-ink-muted"
         />
         <Dropdown
           label="Converted to"

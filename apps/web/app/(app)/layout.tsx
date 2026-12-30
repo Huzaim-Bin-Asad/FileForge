@@ -53,7 +53,7 @@ export default async function AppLayout({
       ) : null}
       {/* Bottom padding on small screens clears the fixed tab bar. */}
       <main id="main" tabIndex={-1} className="min-w-0 flex-1 pb-20 outline-none lg:pb-0">
-        <div className="mx-auto w-full max-w-5xl px-4 py-7 sm:px-6 sm:py-10">{children}</div>
+        <div className="mx-auto w-full max-w-6xl px-4 py-5 sm:px-8 sm:py-10">{children}</div>
       </main>
       {user ? <WorkspaceTabBar /> : null}
       <Toaster />

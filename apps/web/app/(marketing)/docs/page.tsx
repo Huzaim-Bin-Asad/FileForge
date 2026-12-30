@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import CodeBlock from "@/components/site/CodeBlock";
-import { PageHeading } from "@/components/site/Section";
+import { PageBand, container } from "@/components/site/Section";
 import { FormatTag } from "@/components/convert/FormatIcon";
 import { ButtonLink } from "@/components/ui/Button";
 import { apiExamples, getAppUrl } from "@/lib/apiExamples";
 import { CONVERSION_PAIRS } from "@/lib/converters/catalog";
 import { MAX_UPLOAD_LABEL } from "@/lib/uploadLimits";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "API documentation | FileForge",
@@ -63,8 +64,8 @@ function Code({ children }: { children: ReactNode }) {
 
 function DocSection({ id, children }: { id: SectionId; children: ReactNode }) {
   return (
-    <section aria-labelledby={id} className="space-y-4 border-t border-line pt-10 leading-relaxed text-ink-muted">
-      <h2 id={id} className="scroll-mt-24 text-2xl font-semibold text-ink">
+    <section aria-labelledby={id} className="space-y-4 border-t-2 border-ink pt-5 text-[15px] leading-relaxed sm:pt-8 sm:text-base text-ink-muted">
+      <h2 id={id} className="type-display scroll-mt-20 text-[1.75rem] sm:scroll-mt-28 sm:text-4xl text-ink">
         {SECTIONS.find((s) => s.id === id)!.title}
       </h2>
       {children}
@@ -97,107 +98,108 @@ export default function DocsPage() {
   const examples = apiExamples(getAppUrl());
 
   return (
-    <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-14">
-      <nav aria-label="On this page" className="hidden lg:block">
-        <ul className="sticky top-24 space-y-1">
-          {SECTIONS.map((s) => (
-            <li key={s.id}>
-              <a
-                href={`#${s.id}`}
-                className="flex min-h-9 items-center text-[15px] text-ink-muted underline-offset-3 hover:text-ink hover:underline"
-              >
-                {s.title}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </nav>
-
-      <div className="min-w-0 max-w-3xl space-y-10">
-        <div>
-          <PageHeading title="API documentation">
-            Conversions run in the background: you submit a file, check the job until it finishes,
-            then download the result.
-          </PageHeading>
-          <ButtonLink href="/api-keys" prefetch={false} className="mt-6">
+    <>
+      <PageBand
+        title="API documentation"
+        intro="Conversions run in the background: you submit a file, check the job until it finishes, then download the result."
+        action={
+          <ButtonLink href="/api-keys" prefetch={false} size="lg">
             Get an API key
           </ButtonLink>
-        </div>
+        }
+      />
+      <div className={cn(container, "grid gap-7 py-9 sm:gap-10 sm:py-20 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-16")}>
+        <nav aria-label="On this page" className="hidden lg:block">
+          <ul className="sticky top-28 space-y-1">
+            {SECTIONS.map((s) => (
+              <li key={s.id}>
+                <a
+                  href={`#${s.id}`}
+                  className="flex min-h-9 items-center text-[15px] text-ink-muted underline-offset-3 hover:text-ink hover:underline"
+                >
+                  {s.title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
 
-        <DocSection id="authentication">
-          <p>
-            Send your key with every request, either as <Code>Authorization: Bearer ff_live_…</Code>{" "}
-            or as <Code>x-api-key: ff_live_…</Code>. A key can read and convert files as your
-            account, so keep it on your server and out of browser code.
-          </p>
-        </DocSection>
+        <div className="min-w-0 max-w-3xl space-y-14">
+          <DocSection id="authentication">
+            <p>
+              Send your key with every request, either as <Code>Authorization: Bearer ff_live_…</Code>{" "}
+              or as <Code>x-api-key: ff_live_…</Code>. A key can read and convert files as your
+              account, so keep it on your server and out of browser code.
+            </p>
+          </DocSection>
 
-        <DocSection id="submit">
-          <p>
-            <Code>POST /api/v1/convert</Code> takes multipart form data with two fields:{" "}
-            <Code>file</Code> and <Code>conversionType</Code>. It answers <Code>202</Code> with a job
-            id.
-          </p>
-          <CodeBlock title="Submit a file" code={examples.submit} />
-        </DocSection>
+          <DocSection id="submit">
+            <p>
+              <Code>POST /api/v1/convert</Code> takes multipart form data with two fields:{" "}
+              <Code>file</Code> and <Code>conversionType</Code>. It answers <Code>202</Code> with a job
+              id.
+            </p>
+            <CodeBlock title="Submit a file" code={examples.submit} />
+          </DocSection>
 
-        <DocSection id="poll">
-          <p>
-            <Code>GET /api/v1/jobs/:id</Code> returns the job. Check every second or two until its
-            status is <Code>completed</Code> or <Code>failed</Code>.
-          </p>
-          <CodeBlock title="Check a job" code={examples.poll} />
-          <CodeBlock title="A finished job" code={JOB_EXAMPLE} />
-          <DefinitionTable head={["Status", "Meaning"]} rows={STATUSES} />
-        </DocSection>
+          <DocSection id="poll">
+            <p>
+              <Code>GET /api/v1/jobs/:id</Code> returns the job. Check every second or two until its
+              status is <Code>completed</Code> or <Code>failed</Code>.
+            </p>
+            <CodeBlock title="Check a job" code={examples.poll} />
+            <CodeBlock title="A finished job" code={JOB_EXAMPLE} />
+            <DefinitionTable head={["Status", "Meaning"]} rows={STATUSES} />
+          </DocSection>
 
-        <DocSection id="download">
-          <p>
-            <Code>GET /api/v1/conversions/:id/download</Code> returns the converted file. The id is
-            the <Code>conversion_id</Code> from the finished job. The result stays available, here
-            and in your history, until you delete it.
-          </p>
-          <CodeBlock title="Download the result" code={examples.download} />
-        </DocSection>
+          <DocSection id="download">
+            <p>
+              <Code>GET /api/v1/conversions/:id/download</Code> returns the converted file. The id is
+              the <Code>conversion_id</Code> from the finished job. The result stays available, here
+              and in your history, until you delete it.
+            </p>
+            <CodeBlock title="Download the result" code={examples.download} />
+          </DocSection>
 
-        <DocSection id="types">
-          <p>
-            Each type works in both directions. The file’s extension decides which: a{" "}
-            <Code>.docx</Code> sent as <Code>pdf-word</Code> becomes a PDF.
-          </p>
-          <table className="w-full text-left text-[15px]">
-            <thead>
-              <tr className="border-b border-line-strong text-ink">
-                <th scope="col" className="py-2 pr-4 font-semibold">conversionType</th>
-                <th scope="col" className="py-2 font-semibold">Converts between</th>
-              </tr>
-            </thead>
-            <tbody>
-              {CONVERSION_PAIRS.map((p) => (
-                <tr key={p.type} className="border-b border-line">
-                  <th scope="row" className="py-2.5 pr-4 font-mono text-sm font-medium text-ink">{p.type}</th>
-                  <td className="py-2.5">
-                    <span className="inline-flex items-center gap-2">
-                      <FormatTag ext={p.extensions[0]} /> and <FormatTag ext={p.extensions[1]} />
-                    </span>
-                  </td>
+          <DocSection id="types">
+            <p>
+              Each type works in both directions. The file’s extension decides which: a{" "}
+              <Code>.docx</Code> sent as <Code>pdf-word</Code> becomes a PDF.
+            </p>
+            <table className="w-full text-left text-[15px]">
+              <thead>
+                <tr className="border-b border-line-strong text-ink">
+                  <th scope="col" className="py-2 pr-4 font-semibold">conversionType</th>
+                  <th scope="col" className="py-2 font-semibold">Converts between</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </DocSection>
+              </thead>
+              <tbody>
+                {CONVERSION_PAIRS.map((p) => (
+                  <tr key={p.type} className="border-b border-line">
+                    <th scope="row" className="py-2.5 pr-4 font-mono text-sm font-medium text-ink">{p.type}</th>
+                    <td className="py-2.5">
+                      <span className="inline-flex items-center gap-2">
+                        <FormatTag ext={p.extensions[0]} /> and <FormatTag ext={p.extensions[1]} />
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </DocSection>
 
-        <DocSection id="errors">
-          <p>
-            Errors come back as JSON with an <Code>error</Code> message.
-          </p>
-          <DefinitionTable head={["Status", "Why"]} rows={ERRORS} />
-          <p>
-            Each IP address can submit 30 files, make 120 job checks and download 60 results per
-            minute.
-          </p>
-        </DocSection>
+          <DocSection id="errors">
+            <p>
+              Errors come back as JSON with an <Code>error</Code> message.
+            </p>
+            <DefinitionTable head={["Status", "Why"]} rows={ERRORS} />
+            <p>
+              Each IP address can submit 30 files, make 120 job checks and download 60 results per
+              minute.
+            </p>
+          </DocSection>
+        </div>
       </div>
-    </div>
+    </>
   );
 }

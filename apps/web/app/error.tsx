@@ -16,7 +16,7 @@ export default function ErrorPage({
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-1 flex-col items-start justify-center px-4 py-16 sm:px-6">
-      <h1 className="type-wide text-3xl font-bold text-ink">This page didn’t load</h1>
+      <h1 className="type-display text-4xl sm:text-5xl text-ink">This page didn’t load</h1>
       <p className="mt-3 text-lg text-ink-muted">
         Something went wrong on our side. Your files are not affected.
       </p>

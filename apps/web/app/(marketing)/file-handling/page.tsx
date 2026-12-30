@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PageHeading } from "@/components/site/Section";
+import { PageBand, container } from "@/components/site/Section";
 import { MAX_UPLOAD_LABEL } from "@/lib/uploadLimits";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "What happens to your files | FileForge",
@@ -10,17 +11,23 @@ export const metadata: Metadata = {
   alternates: { canonical: "/file-handling" },
 };
 
-const link = "font-medium text-ember underline underline-offset-3";
+const link = "font-medium text-ember-deep underline underline-offset-3";
 
 /** Every statement here describes current code. Keep it in step with lib/conversions.ts and lib/conversionStorage.ts. */
 export default function FileHandlingPage() {
   return (
-    <article className="mx-auto w-full max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
-      <PageHeading title="What happens to your files">
-        It depends on whether you are logged in when you convert.
-      </PageHeading>
+    <article>
+      <PageBand
+        title="What happens to your files"
+        intro="It depends on whether you are logged in when you convert."
+      />
 
-      <div className="mt-12 space-y-10 leading-relaxed text-ink-muted [&_h2]:mb-3 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:text-ink [&_li]:mt-2 [&_ul]:list-disc [&_ul]:pl-5">
+      <div
+        className={cn(
+          container,
+          "py-2 leading-relaxed text-ink-muted sm:py-10 sm:text-lg [&_h2]:mb-2.5 sm:[&_h2]:mb-4 [&_h2]:type-display [&_h2]:text-2xl sm:[&_h2]:text-3xl [&_h2]:text-ink [&>section]:border-b [&>section]:border-line-strong [&>section]:py-6 sm:[&>section]:py-10 [&>section:last-child]:border-0 lg:[&>section]:grid lg:[&>section]:grid-cols-[1fr_2fr] lg:[&>section]:gap-x-16 lg:[&>section>:not(h2)]:col-start-2 [&_li+li]:mt-2 [&_p]:max-w-2xl [&_ul]:max-w-2xl [&_ul]:list-disc [&_ul]:pl-5"
+        )}
+      >
         <section>
           <h2>Without an account</h2>
           <p>

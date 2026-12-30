@@ -35,8 +35,8 @@ export default function Navbar({ signedIn }: { signedIn: boolean }) {
   }, [open]);
 
   return (
-    <header ref={headerRef} className="sticky top-0 z-40 border-b border-line bg-surface">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
+    <header ref={headerRef} className="on-ink sticky top-0 z-40 border-b border-line">
+      <div className="mx-auto flex h-14 max-w-7xl items-center gap-8 px-4 sm:h-18 sm:px-8">
         <Logo />
 
         <nav aria-label="Main" className="hidden flex-1 items-center md:flex">
@@ -62,7 +62,7 @@ export default function Navbar({ signedIn }: { signedIn: boolean }) {
               <Link href="/login" className={linkClass}>
                 Log in
               </Link>
-              <ButtonLink href="/signup" size="sm" variant="secondary">
+              <ButtonLink href="/signup" size="sm">
                 Create account
               </ButtonLink>
             </>

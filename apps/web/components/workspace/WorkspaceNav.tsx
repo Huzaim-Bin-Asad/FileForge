@@ -52,7 +52,7 @@ function isActive(pathname: string, href: string) {
  */
 function NavIcon({ Icon, className }: { Icon: LucideIcon; className: string }) {
   const { pending } = useLinkStatus();
-  return <Icon className={cn(className, pending && "animate-pulse text-ember")} aria-hidden="true" />;
+  return <Icon className={cn(className, pending && "animate-pulse")} aria-hidden="true" />;
 }
 
 function Avatar({ email }: { email: string }) {
@@ -109,7 +109,7 @@ export function WorkspaceSidebar({ email }: { email: string }) {
     <aside
       className={cn(
         "sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-line bg-surface-elevated p-3 lg:flex",
-        collapsed ? "w-17 items-center" : "w-60"
+        collapsed ? "w-17 items-center" : "w-64"
       )}
     >
       <div className={cn("flex items-center", collapsed ? "flex-col gap-2" : "justify-between pl-1.5")}>
@@ -141,7 +141,7 @@ export function WorkspaceSidebar({ email }: { email: string }) {
             aria-hidden="true"
             style={{ transform: `translateY(${Math.max(0, activeIndex) * 3}rem)` }}
             className={cn(
-              "absolute inset-x-0 top-0 h-11 rounded-lg bg-hover ease-out-soft motion-safe:transition-[transform,opacity] motion-safe:duration-300",
+              "absolute inset-x-0 top-0 h-11 rounded-lg bg-ink ease-out-soft motion-safe:transition-[transform,opacity] motion-safe:duration-300",
               activeIndex < 0 && "opacity-0"
             )}
           />
@@ -158,10 +158,10 @@ export function WorkspaceSidebar({ email }: { email: string }) {
                     className={cn(
                       "relative flex h-11 items-center gap-3 rounded-lg text-[15px] transition-colors",
                       collapsed ? "w-11 justify-center" : "px-3",
-                      active ? "font-semibold text-ink" : "font-medium text-ink-muted hover:bg-hover hover:text-ink"
+                      active ? "font-semibold text-surface-elevated" : "font-medium text-ink-muted hover:bg-hover hover:text-ink"
                     )}
                   >
-                    <NavIcon Icon={Icon} className={cn("h-5 w-5 shrink-0", active && "text-ember")} />
+                    <NavIcon Icon={Icon} className={"h-5 w-5 shrink-0"} />
                     {collapsed ? null : label}
                   </Link>
                 </li>
@@ -215,7 +215,7 @@ export function WorkspaceTabBar() {
                   aria-current={active ? "page" : undefined}
                   className={cn(
                     "flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium focus-visible:-outline-offset-2",
-                    active ? "text-ember" : "text-ink-muted"
+                    active ? "text-ember-deep" : "text-ink-muted"
                   )}
                 >
                   <NavIcon Icon={Icon} className="h-5.5 w-5.5" />

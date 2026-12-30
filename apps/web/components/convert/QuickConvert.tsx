@@ -66,12 +66,12 @@ export default function QuickConvert({
   return (
     <section
       aria-label="Converter"
-      className="dog-ear min-w-0 rounded-xl border border-line-strong bg-surface-elevated p-4 pt-12 sm:p-7 sm:pt-12"
+      className="on-paper dog-ear min-w-0 rounded-xl bg-surface-elevated p-3 pt-8 sm:p-7 sm:pt-12"
     >
       {phase.name === "done" ? (
         <div className="py-4">
           <SuccessMark />
-          <h2 ref={doneRef} tabIndex={-1} className="mt-4 text-xl font-semibold text-ink outline-none">
+          <h2 ref={doneRef} tabIndex={-1} className="mt-4 type-display text-3xl sm:text-4xl text-ink outline-none">
             Your file is ready
           </h2>
           <p className="mt-1 text-[15px] break-words text-ink-muted">
@@ -88,7 +88,7 @@ export default function QuickConvert({
             {phase.saved ? (
               <>
                 Saved to your{" "}
-                <Link href="/history" className="font-medium text-ember underline underline-offset-3">
+                <Link href="/history" className="font-medium text-ember-deep underline underline-offset-3">
                   history
                 </Link>
                 .
@@ -98,7 +98,7 @@ export default function QuickConvert({
             ) : (
               <>
                 We didn’t keep a copy.{" "}
-                <Link href="/signup" className="font-medium text-ember underline underline-offset-3">
+                <Link href="/signup" className="font-medium text-ember-deep underline underline-offset-3">
                   Create an account
                 </Link>{" "}
                 if you want results saved next time.
@@ -114,7 +114,7 @@ export default function QuickConvert({
           sheets={from ? [from, from, from] : undefined}
         />
       ) : (
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-4 sm:gap-6">
           <SelectedFile
             file={file}
             problem={problem}

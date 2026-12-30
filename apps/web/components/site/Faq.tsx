@@ -1,9 +1,12 @@
+"use client";
+
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { MAX_UPLOAD_LABEL } from "@/lib/uploadLimits";
+import { cn } from "@/lib/utils";
 
-const link = "font-medium text-ember underline underline-offset-3";
+const link = "font-medium text-ember-deep underline underline-offset-3";
 
 const FAQS: { q: string; a: ReactNode }[] = [
   {
@@ -54,22 +57,66 @@ const FAQS: { q: string; a: ReactNode }[] = [
   },
 ];
 
-/** Native <details>: opens without JavaScript and is found by the browser's in-page search. */
+/** One answer open at a time: opening a question closes the last one. */
 export default function Faq() {
+  const [open, setOpen] = useState<number | null>(0);
+  const id = useId();
   return (
-    <div className="max-w-3xl border-t border-line">
-      {FAQS.map((f) => (
-        <details key={f.q} className="smooth-details group border-b border-line">
-          <summary className="flex min-h-16 list-none items-center justify-between gap-4 py-4 text-lg font-semibold text-ink [&::-webkit-details-marker]:hidden">
-            {f.q}
-            <Plus
-              className="h-5 w-5 shrink-0 text-ink-muted transition-transform duration-250 motion-reduce:transition-none group-open:rotate-45"
-              aria-hidden="true"
-            />
-          </summary>
-          <p className="max-w-2xl pb-6 leading-relaxed text-ink-muted">{f.a}</p>
-        </details>
-      ))}
+    <div className="border-t-2 border-ink">
+      {FAQS.map((f, i) => {
+        const active = open === i;
+        return (
+          <div key={f.q} className="border-b border-line-strong">
+            <h3>
+              <button
+                type="button"
+                id={`${id}-q${i}`}
+                aria-expanded={active}
+                aria-controls={`${id}-a${i}`}
+                onClick={() => setOpen(active ? null : i)}
+                className={cn(
+                  "group flex min-h-14 w-full items-center justify-between gap-4 py-3 text-left text-base font-semibold transition-colors duration-300 hover:text-ember-deep sm:min-h-18 sm:py-4 sm:text-xl",
+                  active ? "text-ember-deep" : "text-ink"
+                )}
+              >
+                {f.q}
+                <span
+                  className={cn(
+                    "grid h-7 w-7 sm:h-9 sm:w-9 shrink-0 place-items-center rounded-full border ease-out-soft motion-safe:transition-[rotate,background-color,border-color,color] motion-safe:duration-400",
+                    active
+                      ? "rotate-135 border-ember bg-ember text-on-ember"
+                      : "border-line-strong text-ink group-hover:border-ember-deep group-hover:text-ember-deep"
+                  )}
+                >
+                  <Plus className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
+                </span>
+              </button>
+            </h3>
+            {/* Animating the row from 0fr to 1fr reaches the answer's own height in every browser. */}
+            <div
+              id={`${id}-a${i}`}
+              role="region"
+              aria-labelledby={`${id}-q${i}`}
+              inert={!active}
+              className={cn(
+                "grid ease-out-soft motion-safe:transition-[grid-template-rows] motion-safe:duration-400",
+                active ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+              )}
+            >
+              <div className="min-h-0 overflow-hidden">
+                <p
+                  className={cn(
+                    "max-w-2xl pb-5 text-[15px] leading-relaxed text-ink-muted sm:pb-7 sm:text-[17px] ease-out-soft motion-safe:transition-[opacity,translate] motion-safe:duration-400",
+                    active ? "opacity-100" : "-translate-y-3 opacity-0"
+                  )}
+                >
+                  {f.a}
+                </p>
+              </div>
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }

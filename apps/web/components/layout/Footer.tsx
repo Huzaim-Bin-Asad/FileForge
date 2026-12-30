@@ -25,15 +25,18 @@ export default function Footer({ signedIn }: { signedIn: boolean }) {
   ];
 
   return (
-    <footer className="mt-auto border-t border-line bg-surface">
-      <div className="mx-auto grid max-w-6xl grid-cols-2 gap-x-6 gap-y-10 px-4 py-12 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr_1.3fr]">
+    <footer className="on-ink mt-auto border-t border-line">
+      <div className="mx-auto grid max-w-7xl grid-cols-2 gap-x-6 gap-y-7 px-4 py-9 sm:gap-y-10 sm:px-8 sm:py-14 md:grid-cols-[1.4fr_1fr_1fr_1.3fr]">
         <div className="col-span-2 md:col-span-1">
           <Logo />
-          <p className="mt-3 text-sm text-ink-muted">© {new Date().getFullYear()} FileForge</p>
+          <p className="mt-3 max-w-80 sm:mt-4 sm:max-w-60 text-[15px] text-ink-muted">
+            {TOOLS.length} document conversions, and a straight answer about what each one keeps.
+          </p>
+          <p className="mt-4 text-sm text-ink-muted">© {new Date().getFullYear()} FileForge</p>
         </div>
         {columns.map((c) => (
           <nav key={c.title} aria-label={c.title}>
-            <h2 className="mb-2 text-sm font-semibold text-ink">{c.title}</h2>
+            <h2 className="mb-1 text-sm font-semibold sm:mb-2 text-ink">{c.title}</h2>
             <ul>
               {c.links.map((l) => (
                 <li key={l.label}>
