@@ -1,494 +1,666 @@
 @import "tailwindcss";
 
-:root {
-  --ink: #16131a;
-  --ink-muted: #5f5668;
-  --surface: #f7f3ee;
-  --surface-elevated: #fffcf8;
-  --line: #e4dcd2;
-  --ember: #e4572e;
-  --ember-deep: #c2411a;
-  --ember-soft: #ffe8df;
-  --copper: #d97745;
-  --gold: #c9922e;
-  --steel: #2f3f52;
-  --steel-soft: #e8eef4;
-  --success: #1f7a4c;
-  --success-soft: #e8f6ee;
-  --danger: #c0392b;
-  --danger-soft: #fdecea;
-  --forge-deep: #3a1c14;
-  --forge-deep-elevated: #4a261c;
-  --section-sand: #f2e9df;
-  --section-peach: #fff1e8;
-  --section-copper: #f6e6d8;
-  --section-mist: #ffe9df;
-  --background: var(--surface);
-  --foreground: var(--ink);
-  --muted-foreground: var(--ink-muted);
-  --border: var(--line);
-  --primary: var(--ember);
-  --primary-foreground: #ffffff;
-  --secondary: var(--steel-soft);
-  --radius: 0.875rem;
-  --gradient-brand: linear-gradient(120deg, #e4572e 0%, #d97745 45%, #c9922e 100%);
-  --shadow-panel: 0 18px 50px -28px rgba(42, 40, 36, 0.35);
+/*
+ * Petrol ink on cool paper, white sheets, one hot accent taken from the app
+ * icon. --ember is a fill and always carries dark text; --ember-deep is the
+ * same accent for text, links and focus rings. Format colors (--fmt-*) mean
+ * "this file type" and are used for nothing else.
+ *
+ * .on-ink flips a whole section and everything in it; .on-paper flips back,
+ * for a sheet lying on an ink section. Public pages only.
+ */
+:root,
+.on-paper {
+  --ink: #10272a;
+  --ink-muted: #4c6163;
+  --surface: #edf2f1;
+  --surface-elevated: #ffffff;
+  --line: #d2dcda;
+  --line-strong: #93a5a4;
+  --ember: #ff5b22;
+  --ember-deep: #b93608;
+  --ember-soft: #ffece4;
+  /* Text on an --ember fill. Recomputed for custom palettes in lib/appearance.ts. */
+  --on-ember: #10272a;
+  --hover: #e1e9e7;
+  --warning: #805200;
+  --warning-soft: #fdf3dc;
+  --success: #12653c;
+  --success-soft: #e0f3e8;
+  --danger: #b0123b;
+  --danger-soft: #fce8ed;
+  --on-danger: #ffffff;
+  --code: #0b1d1f;
+  --code-ink: #e3ecea;
   color-scheme: light;
+}
+:root {
+  --fmt-pdf: #a32632;
+  --fmt-docx: #1c5bb8;
+  --fmt-xlsx: #1a7441;
+  --fmt-pptx: #b8450c;
+  --fmt-md: #39414f;
+  --fmt-html: #7638bd;
+  --fmt-txt: #5b6370;
+  --fmt-epub: #0a6c7f;
+  /* Syntax colors. Code is always on the dark --code, in every theme. */
+  --code-comment: #8fa6a3;
+  --code-string: #a5de94;
+  --code-key: #8ccbff;
+  --code-command: #ff9068;
+  --code-flag: #ffc86b;
+  --code-variable: #ffa8bd;
+  --code-url: #7ddcdc;
+}
+
+/*
+ * Dark is opt-in from Settings → Appearance and applies to the signed-in app
+ * only, so there is no prefers-color-scheme block: public pages set their own
+ * light and ink sections, and one here would only cause a flash on them.
+ */
+:root[data-theme="dark"],
+.on-ink {
+  --ink: #edf3f1;
+  --ink-muted: #a7bab7;
+  --surface: #10272a;
+  --surface-elevated: #183437;
+  --line: #2c484b;
+  --line-strong: #5d797b;
+  --ember: #ff5b22;
+  --ember-deep: #ff9068;
+  --ember-soft: #40291f;
+  --on-ember: #10272a;
+  --hover: #21403f;
+  --warning: #f0bd5a;
+  --warning-soft: #33280f;
+  --success: #5fd394;
+  --success-soft: #14382a;
+  --danger: #ff8fa5;
+  --danger-soft: #45202a;
+  --on-danger: #24040c;
+  --code: #0a1b1d;
+  color-scheme: dark;
+}
+/* The app is looked at for longer, so its dark theme sits a step lower. */
+:root[data-theme="dark"] {
+  --surface: #0b1b1d;
+  --surface-elevated: #132a2d;
+  --line: #274144;
+  --hover: #1d3739;
+}
+.on-ink,
+.on-paper {
+  color: var(--ink);
+}
+.on-ink {
+  background: var(--surface);
+}
+/* What a folded corner is cut away to: the ink underneath the sheet. */
+.on-paper {
+  --cut: #10272a;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --color-ink: var(--ink);
   --color-ink-muted: var(--ink-muted);
-  --color-muted-foreground: var(--muted-foreground);
   --color-surface: var(--surface);
   --color-surface-elevated: var(--surface-elevated);
   --color-line: var(--line);
-  --color-border: var(--border);
+  --color-line-strong: var(--line-strong);
   --color-ember: var(--ember);
   --color-ember-deep: var(--ember-deep);
   --color-ember-soft: var(--ember-soft);
-  --color-copper: var(--copper);
-  --color-gold: var(--gold);
-  --color-steel: var(--steel);
-  --color-steel-soft: var(--steel-soft);
+  --color-on-ember: var(--on-ember);
+  --color-hover: var(--hover);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
-  --color-forge-deep: var(--forge-deep);
-  --color-forge-deep-elevated: var(--forge-deep-elevated);
-  --color-section-sand: var(--section-sand);
-  --color-section-peach: var(--section-peach);
-  --color-section-copper: var(--section-copper);
-  --color-section-mist: var(--section-mist);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --font-sans: var(--font-figtree);
-  --font-display: var(--font-syne);
+  --color-on-danger: var(--on-danger);
+  --color-code: var(--code);
+  --color-code-ink: var(--code-ink);
+  --color-code-comment: var(--code-comment);
+  --color-code-string: var(--code-string);
+  --color-code-key: var(--code-key);
+  --color-code-command: var(--code-command);
+  --color-code-flag: var(--code-flag);
+  --color-code-variable: var(--code-variable);
+  --color-code-url: var(--code-url);
+
+  /* Settles without overshoot; for things arriving. */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  /* A small overshoot; for things picked up or put down. */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
+
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-figtree), system-ui, sans-serif;
-  -webkit-font-smoothing: antialiased;
-}
-
-h1,
-h2,
-h3,
-.font-display {
-  font-family: var(--font-syne), system-ui, sans-serif;
-}
-
-html {
-  scroll-behavior: smooth;
-  scroll-padding-top: 5rem;
-  background-color: var(--surface);
-}
-
-.bg-forge {
-  background-color: var(--surface);
-  background-image:
-    radial-gradient(ellipse 70% 55% at 0% -10%, rgba(228, 87, 46, 0.18), transparent 55%),
-    radial-gradient(ellipse 55% 45% at 100% 0%, rgba(201, 146, 46, 0.14), transparent 50%),
-    radial-gradient(ellipse 50% 40% at 70% 100%, rgba(47, 63, 82, 0.08), transparent 55%),
-    linear-gradient(180deg, #fbf7f1 0%, #f7f3ee 55%, #f3efe8 100%);
-}
-
-.bg-section-sand {
-  background-color: var(--section-sand);
-  background-image: linear-gradient(
-    180deg,
-    color-mix(in oklab, var(--section-sand) 88%, white) 0%,
-    var(--section-sand) 100%
-  );
-}
-
-.bg-section-peach {
-  background-color: var(--section-peach);
-  background-image:
-    radial-gradient(ellipse 60% 50% at 100% 0%, rgba(228, 87, 46, 0.08), transparent 55%),
-    linear-gradient(180deg, #fff6f0 0%, var(--section-peach) 100%);
-}
-
-.bg-section-copper {
-  background-color: var(--section-copper);
-  background-image:
-    radial-gradient(ellipse 55% 45% at 0% 100%, rgba(217, 119, 69, 0.12), transparent 55%),
-    linear-gradient(180deg, #faf0e6 0%, var(--section-copper) 100%);
-}
-
-.bg-section-mist {
-  background-color: var(--section-mist);
-  background-image:
-    radial-gradient(ellipse 50% 40% at 80% 20%, rgba(228, 87, 46, 0.1), transparent 50%),
-    linear-gradient(180deg, #fff3ec 0%, var(--section-mist) 100%);
-}
-
-.bg-section-cream {
-  background-color: var(--surface-elevated);
-  background-image: linear-gradient(
-    180deg,
-    #fffcf8 0%,
-    color-mix(in oklab, var(--surface-elevated) 85%, var(--ember-soft)) 100%
-  );
-}
-
-.bg-forge-deep {
-  background-color: var(--forge-deep);
-  background-image:
-    radial-gradient(ellipse 70% 55% at 10% 0%, rgba(228, 87, 46, 0.35), transparent 55%),
-    radial-gradient(ellipse 55% 45% at 100% 100%, rgba(201, 146, 46, 0.2), transparent 50%),
-    linear-gradient(180deg, #4a2418 0%, var(--forge-deep) 55%, #2f150f 100%);
-  color: #fff8f4;
-}
-
-.bg-mesh {
-  background-image:
-    radial-gradient(circle at 20% 20%, rgba(228, 87, 46, 0.12), transparent 28%),
-    radial-gradient(circle at 80% 10%, rgba(201, 146, 46, 0.1), transparent 26%),
-    radial-gradient(circle at 60% 80%, rgba(47, 63, 82, 0.08), transparent 30%);
-  animation: mesh-drift 18s ease-in-out infinite alternate;
-}
-
-.noise {
-  position: relative;
-}
-.noise::after {
-  content: "";
-  pointer-events: none;
-  position: absolute;
-  inset: 0;
-  opacity: 0.035;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-
-.panel {
-  background: color-mix(in oklab, var(--surface-elevated) 92%, white);
-  border: 1px solid color-mix(in oklab, var(--line) 85%, var(--ember) 15%);
-  box-shadow: var(--shadow-panel);
-}
-
-.text-gradient {
-  background-image: var(--gradient-brand);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.bg-brand {
-  background-image: var(--gradient-brand);
-}
-
-.icon-ember-tint {
-  filter: brightness(0) saturate(100%) invert(39%) sepia(92%) saturate(1650%)
-    hue-rotate(349deg) brightness(97%) contrast(92%);
-}
-
-@keyframes float-soft {
-  0%,
-  100% {
-    transform: translateY(0);
+@layer base {
+  html {
+    background-color: var(--surface);
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
   }
-  50% {
+
+  body {
+    background: var(--surface);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* Page text can't be highlighted. What people type, code samples and one-time secrets can. */
+  input,
+  textarea,
+  [contenteditable],
+  pre,
+  code,
+  [data-copyable] {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  button:not(:disabled),
+  summary,
+  label:has(input[type="radio"], input[type="file"]) {
+    cursor: pointer;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ember-deep);
+    outline-offset: 2px;
+  }
+}
+
+/*
+ * Archivo has a width axis. Titles are heavy and condensed, file-type labels
+ * are condensed, and everything you read is the normal width.
+ */
+@utility type-display {
+  font-stretch: 72%;
+  font-weight: 800;
+  --tw-leading: 0.95;
+  line-height: 0.95;
+  letter-spacing: -0.015em;
+  word-spacing: 0.06em;
+}
+@utility type-wide {
+  font-stretch: 112%;
+  letter-spacing: -0.022em;
+}
+@utility type-narrow {
+  font-stretch: 72%;
+}
+
+/*
+ * The folded corner from the app icon. The parent sits on --surface, so the
+ * triangle "cut away" is simply painted in the page color.
+ */
+@utility dog-ear {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    top: -1px;
+    right: -1px;
+    width: var(--ear, 1.6rem);
+    height: var(--ear, 1.6rem);
+    @media (width >= 40rem) {
+      --ear: 2.25rem;
+    }
+    border-left: 1px solid var(--line-strong);
+    border-bottom: 1px solid var(--line-strong);
+    border-bottom-left-radius: 5px;
+    background: linear-gradient(
+      to top right,
+      var(--hover) calc(50% - 0.5px),
+      var(--line-strong) calc(50% - 0.5px) calc(50% + 0.5px),
+      var(--cut, var(--surface)) calc(50% + 0.5px)
+    );
+    pointer-events: none;
+  }
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/*
+ * Motion. Everything decorative sits inside `prefers-reduced-motion:
+ * no-preference`, and every element is styled in its finished state, so with
+ * motion off (or an unsupported feature) the page is simply already settled.
+ * Only transform, opacity and clip-path move.
+ */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(-4px);
+  }
+}
+@keyframes toast-out {
+  to {
+    opacity: 0;
     transform: translateY(-8px);
   }
 }
-
-@keyframes mesh-drift {
+@keyframes slide-bar {
   from {
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translateX(-100%);
   }
   to {
-    transform: translate3d(2%, -1.5%, 0) scale(1.04);
+    transform: translateX(350%);
   }
 }
-
-@keyframes pulse-soft {
-  0%,
-  100% {
-    transform: scale(1);
-    opacity: 1;
+@keyframes unveil {
+  from {
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(45%);
   }
-  50% {
-    transform: scale(1.06);
-    opacity: 0.85;
+  to {
+    clip-path: inset(-10% -5% -25% -5%);
   }
 }
-
-@keyframes bar-rise {
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-28px) rotate(-9deg);
+  }
+}
+@keyframes grow-y {
   from {
     transform: scaleY(0);
-    opacity: 0.35;
-  }
-  to {
-    transform: scaleY(1);
-    opacity: 1;
   }
 }
-
-@keyframes shimmer {
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes spark {
   0% {
-    background-position: 0% 50%;
+    opacity: 1;
+    transform: rotate(var(--angle)) translateY(-1.1rem) scaleY(0.4);
   }
   100% {
-    background-position: 100% 50%;
-  }
-}
-
-@keyframes forge-glow {
-  0%,
-  100% {
-    opacity: 0.45;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.75;
-    transform: scale(1.08);
-  }
-}
-
-@keyframes marquee {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
-  }
-}
-
-@keyframes modal-panel-in {
-  from {
     opacity: 0;
-    transform: translateY(16px) scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: none;
+    transform: rotate(var(--angle)) translateY(-2.6rem) scaleY(1);
   }
 }
-
-@keyframes toast-in {
+@keyframes morph {
   from {
-    opacity: 0;
-    transform: translateY(-8px) scale(0.97);
+    clip-path: inset(100% 0 0 0);
   }
   to {
-    opacity: 1;
-    transform: none;
+    clip-path: inset(0);
   }
 }
-
-@keyframes toast-out {
+@keyframes morph-line {
   from {
-    opacity: 1;
-    transform: none;
+    transform: translateY(3.5rem);
   }
   to {
-    opacity: 0;
-    transform: translateY(-8px) scale(0.97);
+    transform: translateY(0);
+  }
+}
+/* One copy of the ribbon's sheets out of three, so the loop has no seam. */
+@keyframes ribbon {
+  from {
+    transform: translateX(-66.6667%);
+  }
+  to {
+    transform: translateX(-33.3333%);
+  }
+}
+/* Out from behind the source tag, which is opaque and sits on top. */
+@keyframes unfold {
+  from {
+    transform: translateX(var(--tuck));
   }
 }
 
-.reveal {
-  opacity: 0;
-  transition:
-    opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.65s cubic-bezier(0.22, 1, 0.36, 1),
-    filter 0.65s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: opacity, transform;
-}
-
-.reveal-up {
-  transform: translateY(28px);
-}
-
-.reveal-left {
-  transform: translateX(-28px);
-}
-
-.reveal-right {
-  transform: translateX(28px);
-}
-
-.reveal-scale {
-  transform: scale(0.94) translateY(16px);
-}
-
-.reveal-fade {
-  transform: none;
-  filter: blur(4px);
-}
-
-.reveal.is-visible {
-  opacity: 1;
-  transform: none;
-  filter: none;
-}
-
-.reveal-delay-1 {
-  transition-delay: 0.08s;
-}
-.reveal-delay-2 {
-  transition-delay: 0.16s;
-}
-.reveal-delay-3 {
-  transition-delay: 0.24s;
-}
-.reveal-delay-4 {
-  transition-delay: 0.32s;
-}
-.reveal-delay-5 {
-  transition-delay: 0.4s;
-}
-
-.animate-float {
-  animation: float-soft 6s ease-in-out infinite;
-}
-
-.animate-marquee {
-  animation: marquee 32s linear infinite;
-}
-
-.animate-pulse-soft {
-  animation: pulse-soft 2.8s ease-in-out infinite;
-}
-
-.animate-forge-glow {
-  animation: forge-glow 7s ease-in-out infinite;
-}
-
-.modal-panel {
-  animation: modal-panel-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.toast-in {
-  animation: toast-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
+/* Duration must match EXIT_MS in components/ui/Toaster.tsx. */
 .toast-out {
   animation: toast-out 0.18s ease-in both;
 }
-
-.section-scroll-hint {
-  animation: float-soft 3.2s ease-in-out infinite;
+.progress-bar {
+  animation: slide-bar 1.3s ease-in-out infinite;
 }
 
-.forge-rail {
-  background-image: linear-gradient(
-    180deg,
-    transparent 0%,
-    color-mix(in oklab, var(--ember) 55%, transparent) 12%,
-    color-mix(in oklab, var(--ember) 55%, transparent) 88%,
-    transparent 100%
-  );
+/* The three sheets above "Drop a file here". They spread to catch a file. */
+.sheet-fan {
+  position: relative;
+  display: block;
+  width: 7rem;
+  height: 3.6rem;
+  @media (width >= 40rem) {
+    width: 9rem;
+    height: 5rem;
+  }
+}
+.sheet-fan > svg {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  translate: -50%;
+  transform-origin: 50% 110%;
+}
+.sheet-fan > svg:nth-child(1) {
+  transform: translateX(-1.5rem) rotate(-11deg) scale(0.9);
+}
+.sheet-fan > svg:nth-child(2) {
+  transform: translateX(1.5rem) rotate(11deg) scale(0.9);
 }
 
-.chart-bar {
-  transform-origin: bottom;
-  transform: scaleY(0);
-}
-
-.is-visible .chart-bar,
-.chart-bars-ready .chart-bar {
-  animation: bar-rise 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.accordion-panel {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  transition:
-    grid-template-rows 0.38s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.3s ease;
-}
-
-.accordion-panel > * {
+/*
+ * Ink rises from the bottom edge on hover. --wipe and --wipe-ink change the
+ * fill and the text over it. A .group around it can trigger it too.
+ */
+.wipe {
+  position: relative;
+  isolation: isolate;
   overflow: hidden;
-  min-height: 0;
 }
-
-.accordion-item[data-open="true"] .accordion-panel {
-  grid-template-rows: 1fr;
-  opacity: 1;
+.wipe::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  background: var(--wipe, var(--ink));
+  transform: translateY(102%);
 }
-
-.accordion-answer {
-  transform: translateY(-6px);
-  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.accordion-item[data-open="true"] .accordion-answer {
-  transform: translateY(0);
-}
-
-.interactive-lift {
-  transition:
-    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.25s ease,
-    background-color 0.25s ease,
-    box-shadow 0.25s ease;
-}
-
-.interactive-lift:active {
-  transform: scale(0.985);
-}
-
 @media (hover: hover) {
-  .interactive-lift:hover {
-    transform: translateY(-3px);
+  :is(.wipe:hover, .group:hover .wipe-with):not(:disabled) {
+    color: var(--wipe-ink, var(--surface-elevated));
+  }
+  :is(.wipe:hover, .group:hover .wipe-with):not(:disabled)::before {
+    transform: none;
+  }
+}
+.wipe-ember {
+  --wipe: var(--ember);
+  --wipe-ink: var(--on-ember);
+}
+
+/*
+ * The format demo. --p is where the line stands, 0 to 1; 22px keeps it under
+ * the middle of the range input's 44px thumb.
+ */
+@property --p {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+.proof {
+  --x: calc(22px + (100% - 44px) * var(--p));
+}
+.proof-to {
+  clip-path: inset(0 calc(100% - var(--x)) 0 0);
+}
+.proof-line {
+  position: absolute;
+  inset-block: 0;
+  left: var(--x);
+  width: 3px;
+  margin-left: -1.5px;
+  background: var(--ember);
+}
+.proof-range {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: ew-resize;
+  touch-action: pan-y;
+  outline: none;
+}
+.proof-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 44px;
+  height: 44px;
+}
+.proof-range::-moz-range-thumb {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+}
+
+/* Line numbers live in CSS, so selecting and copying takes only the code. */
+.numbered {
+  counter-reset: line;
+}
+.numbered .line::before {
+  counter-increment: line;
+  content: counter(line);
+  display: inline-block;
+  width: 1.5rem;
+  margin-right: 1.25rem;
+  color: var(--code-comment);
+  text-align: right;
+  text-indent: 0;
+}
+/* On wide screens long lines wrap instead of scrolling, and line up after the number. */
+@media (width >= 64rem) {
+  .numbered .line {
+    display: block;
+    padding-left: 2.75rem;
+    text-indent: -2.75rem;
   }
 }
 
-.shimmer-border {
-  background: linear-gradient(
-    110deg,
-    color-mix(in oklab, var(--line) 80%, white) 20%,
-    color-mix(in oklab, var(--ember) 35%, white) 45%,
-    color-mix(in oklab, var(--gold) 35%, white) 55%,
-    color-mix(in oklab, var(--line) 80%, white) 80%
-  );
-  background-size: 220% 220%;
-  animation: shimmer 4.5s linear infinite;
+/* The next format wiping over the current one while a file converts. */
+.morph {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(50% 0 0 0);
+}
+.morph-line {
+  position: absolute;
+  inset: 0 -0.375rem auto;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--ember);
+  transform: translateY(1.75rem);
+}
+
+.spark {
+  opacity: 0;
+}
+
+/*
+ * The strip of sheets under the hero. Two identical tracks run in step, one
+ * showing source formats and one showing targets, each clipped to its half,
+ * so a sheet changes format exactly where it crosses the line.
+ */
+.ribbon {
+  --beat: 4.2s;
+  --sheets: 10;
+}
+.ribbon-half {
+  position: absolute;
+  inset: 0;
+}
+.ribbon-half:nth-child(1) {
+  clip-path: inset(0 50% 0 0);
+}
+.ribbon-half:nth-child(2) {
+  clip-path: inset(0 0 0 50%);
+}
+.ribbon-track {
+  position: absolute;
+  left: 50%;
+  display: flex;
+  width: max-content;
+  height: 100%;
+  align-items: center;
+  transform: translateX(-50%);
+}
+.ribbon-track > * {
+  display: grid;
+  width: max(7rem, 11vw);
+  flex: none;
+  place-items: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .page-in {
+    animation: rise-in 0.32s var(--ease-out-soft) backwards;
+  }
+  .modal-panel,
+  .toast-in,
+  .row-in {
+    animation: rise-in 0.24s var(--ease-out-soft) backwards;
+  }
+  .fade-in {
+    animation: fade-in 0.2s ease-out backwards;
+  }
+  .pop-in {
+    animation: pop-in 0.16s var(--ease-out-soft) backwards;
+  }
+  .unveil {
+    animation: unveil 0.7s var(--ease-out-soft) backwards;
+  }
+  .drop-in {
+    animation: drop-in 0.42s var(--ease-spring) backwards;
+  }
+  .grow-y {
+    transform-box: fill-box;
+    transform-origin: bottom;
+    animation: grow-y 0.5s var(--ease-out-soft) backwards;
+  }
+  .grow-x {
+    transform-origin: left;
+    animation: grow-x 0.6s var(--ease-out-soft) backwards;
+  }
+  .draw {
+    stroke-dasharray: 1;
+    animation: draw 0.4s 0.15s ease-out backwards;
+  }
+  .spark {
+    animation: spark 0.6s 0.3s ease-out;
+  }
+
+  .sheet-fan > svg {
+    transition: transform 0.38s var(--ease-spring);
+  }
+  :is(.group:hover, .group[data-dragging], .group:has(:focus-visible)) .sheet-fan > svg:nth-child(1) {
+    transform: translate(-2.5rem, -0.25rem) rotate(-19deg);
+  }
+  :is(.group:hover, .group[data-dragging], .group:has(:focus-visible)) .sheet-fan > svg:nth-child(2) {
+    transform: translate(2.5rem, -0.25rem) rotate(19deg);
+  }
+  :is(.group:hover, .group[data-dragging], .group:has(:focus-visible)) .sheet-fan > svg:nth-child(3) {
+    transform: translateY(-0.6rem);
+  }
+
+  .pair-arrow {
+    transition: transform 0.2s var(--ease-out-soft);
+  }
+  .group:hover .pair-arrow {
+    transform: translateX(2px) scaleX(1.25);
+  }
+
+  .morph {
+    animation: morph 1.1s ease-in-out infinite alternate;
+  }
+  .morph-line {
+    animation: morph-line 1.1s ease-in-out infinite alternate;
+  }
+
+  .ribbon-track {
+    animation: ribbon calc(var(--beat) * var(--sheets)) linear infinite;
+  }
+  /* The line slides back off the original, then across it again. Durations match FormatProof.tsx. */
+  .proof[data-line="back"] {
+    transition: --p 0.5s cubic-bezier(0.5, 0, 0.3, 1);
+  }
+  .proof[data-line="across"] {
+    transition: --p 1.2s cubic-bezier(0.65, 0, 0.2, 1);
+  }
+  .proof-source {
+    animation: fade-in 0.4s ease-out backwards;
+  }
+  .wipe {
+    transition: color 0.3s var(--ease-out-soft), scale 0.15s;
+  }
+  .wipe::before {
+    transition: transform 0.38s var(--ease-out-soft);
+  }
+  .ribbon[data-paused] .ribbon-track {
+    animation-play-state: paused;
+  }
+
+  /*
+   * Tied to scroll position by the browser, with no script and nothing hidden
+   * where it isn't supported.
+   */
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: rise-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0rem entry 9rem;
+    }
+    .unfold-row {
+      view-timeline: --row block;
+    }
+    .unfold-row .pair-arrow {
+      --tuck: -1.75rem;
+    }
+    .unfold-row .pair-to {
+      --tuck: -4rem;
+    }
+    .unfold-row :is(.pair-arrow, .pair-to) {
+      animation: unfold linear both;
+      animation-timeline: --row;
+      animation-range: entry 20% entry 100%;
+    }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reveal,
-  .reveal-up,
-  .reveal-left,
-  .reveal-right,
-  .reveal-scale,
-  .reveal-fade {
-    opacity: 1;
-    transform: none;
-    filter: none;
-    transition: none;
+  html {
+    scroll-behavior: auto;
   }
-  .animate-float,
-  .animate-marquee,
-  .animate-pulse-soft,
-  .animate-forge-glow,
-  .section-scroll-hint,
-  .bg-mesh,
-  .shimmer-border,
-  .chart-bar,
-  .is-visible .chart-bar,
-  .chart-bars-ready .chart-bar,
-  .modal-panel,
-  .toast-in,
   .toast-out {
     animation: none;
   }
-  .chart-bar {
-    transform: none;
-  }
-  .accordion-panel,
-  .accordion-answer {
-    transition: none;
+  .progress-bar {
+    animation-duration: 4s;
   }
 }

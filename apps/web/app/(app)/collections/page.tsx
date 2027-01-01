@@ -3,7 +3,6 @@ import { count, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { collections, conversions } from "@/lib/db/schema";
 import { getSessionUser } from "@/lib/auth/session";
-import WorkspaceShell from "@/components/workspace/WorkspaceShell";
 import CollectionsManager from "@/components/workspace/CollectionsManager";
 
 export const metadata = {
@@ -33,15 +32,7 @@ export default async function CollectionsPage() {
     id: r.id,
     name: r.name,
     itemCount: Number(r.itemCount),
-    createdAt: r.createdAt.toISOString(),
   }));
 
-  return (
-    <WorkspaceShell
-      title="Collections"
-      subtitle="Group related conversions so they're easy to find later."
-    >
-      <CollectionsManager collections={list} />
-    </WorkspaceShell>
-  );
+  return <CollectionsManager collections={list} />;
 }

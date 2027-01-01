@@ -1,75 +1,57 @@
 import Link from "next/link";
-import Logo from "./Logo";
+import Logo from "@/components/layout/Logo";
+import { TOOLS, toolName, type Tool } from "@/lib/tools";
 
-const columns = [
-  {
-    title: "Product",
-    links: [
-      { label: "Convert", href: "/dashboard" },
-      { label: "Tools", href: "/#tools" },
-      { label: "API", href: "/#api" },
-      { label: "Pricing", href: "/#pricing" },
-    ],
-  },
-  {
-    title: "Account",
-    links: [
-      { label: "Log in", href: "/login" },
-      { label: "Sign up", href: "/signup" },
-      { label: "History", href: "/history" },
-      { label: "FAQ", href: "/#faq" },
-    ],
-  },
-  {
-    title: "Formats",
-    links: [
-      { label: "PDF ↔ Word", href: "/dashboard" },
-      { label: "PDF ↔ Excel", href: "/dashboard" },
-      { label: "PDF ↔ PowerPoint", href: "/dashboard" },
-      { label: "Markdown & HTML", href: "/dashboard" },
-    ],
-  },
-];
+const toolLink = (t: Tool) => ({ label: toolName(t), href: `/tools/${t.slug}` });
 
-export default function Footer() {
+export default function Footer({ signedIn }: { signedIn: boolean }) {
+  const columns = [
+    { title: "From PDF", links: TOOLS.filter((t) => t.from === "pdf").map(toolLink) },
+    { title: "To PDF", links: TOOLS.filter((t) => t.to === "pdf").map(toolLink) },
+    {
+      title: "FileForge",
+      links: [
+        { label: "All conversions", href: "/tools" },
+        { label: "What happens to your files", href: "/file-handling" },
+        { label: "API documentation", href: "/docs" },
+        ...(signedIn
+          ? [{ label: "Dashboard", href: "/dashboard" }]
+          : [
+              { label: "Log in", href: "/login" },
+              { label: "Create account", href: "/signup" },
+            ]),
+      ],
+    },
+  ];
+
   return (
-    <footer className="border-t border-[#ffdcc8]/15 bg-forge-deep text-[#fff8f4]">
-      <div className="mx-auto grid max-w-6xl gap-8 px-5 py-12 sm:gap-10 sm:px-6 sm:py-14 md:grid-cols-[1.3fr_1fr_1fr_1fr]">
-        <div>
-          <Logo compact />
-          <p className="max-w-xs text-sm leading-relaxed text-[#ffdcc8]/70">
-            Universal document conversion, private, fast, and free of
-            uploads to another service.
+    <footer className="on-ink mt-auto border-t border-line">
+      <div className="mx-auto grid max-w-7xl grid-cols-2 gap-x-6 gap-y-7 px-4 py-9 sm:gap-y-10 sm:px-8 sm:py-14 md:grid-cols-[1.4fr_1fr_1fr_1.3fr]">
+        <div className="col-span-2 md:col-span-1">
+          <Logo />
+          <p className="mt-3 max-w-80 sm:mt-4 sm:max-w-60 text-[15px] text-ink-muted">
+            {TOOLS.length} document conversions, and a straight answer about what each one keeps.
           </p>
+          <p className="mt-4 text-sm text-ink-muted">© {new Date().getFullYear()} FileForge</p>
         </div>
-
-        <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:contents">
-          {columns.map((c) => (
-            <div key={c.title}>
-              <p className="mb-3 font-display text-sm font-semibold uppercase tracking-wider text-[#ffdcc8]/40">
-                {c.title}
-              </p>
-              <ul className="space-y-2 text-sm text-[#ffdcc8]/75">
-                {c.links.map((l) => (
-                  <li key={l.label}>
-                    <Link href={l.href} className="transition hover:text-[#fff8f4]">
-                      {l.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="border-t border-[#ffdcc8]/12">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-5 py-5 text-xs text-[#ffdcc8]/45 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <p>© {new Date().getFullYear()} FileForge</p>
-          <p className="leading-relaxed">
-            PDF · Word · Excel · PowerPoint · Markdown · HTML · TXT · EPUB
-          </p>
-        </div>
+        {columns.map((c) => (
+          <nav key={c.title} aria-label={c.title}>
+            <h2 className="mb-1 text-sm font-semibold sm:mb-2 text-ink">{c.title}</h2>
+            <ul>
+              {c.links.map((l) => (
+                <li key={l.label}>
+                  <Link
+                    href={l.href}
+                    prefetch={false}
+                    className="inline-flex min-h-8 items-center text-sm text-ink-muted underline-offset-3 hover:text-ink hover:underline"
+                  >
+                    {l.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
       </div>
     </footer>
   );

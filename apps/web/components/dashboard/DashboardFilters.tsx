@@ -4,8 +4,17 @@ import { useMemo, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { RANGE_OPTIONS, DEFAULT_RANGE, type RangeKey } from "@/lib/dashboard/range";
-import { cn } from "@/lib/utils";
 import Dropdown from "@/components/ui/Dropdown";
+import Segmented from "@/components/ui/Segmented";
+
+/** Short enough for five across on a phone; the page subtitle spells the range out. */
+const SHORT_LABELS: Record<RangeKey, string> = {
+  "7d": "7d",
+  "30d": "30d",
+  "90d": "90d",
+  "12m": "12m",
+  all: "All",
+};
 
 export interface FormatOption {
   type: string;
@@ -46,33 +55,14 @@ export default function DashboardFilters({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-3" aria-busy={pending}>
-      <div
-        role="radiogroup"
-        aria-label="Time range"
-        className="inline-flex rounded-xl border border-line bg-surface-elevated p-0.5"
-      >
-        {RANGE_OPTIONS.map((o) => {
-          const active = o.key === range;
-          return (
-            <button
-              key={o.key}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              title={o.description}
-              onClick={() => update("range", o.key)}
-              className={cn(
-                "rounded-[10px] px-3 py-1.5 text-xs font-medium transition-colors",
-                active ? "bg-ember text-white" : "text-ink-muted hover:bg-surface hover:text-ink"
-              )}
-            >
-              {o.label}
-            </button>
-          );
-        })}
-      </div>
-
+    <div className="relative flex w-full flex-wrap items-center gap-2 lg:w-auto" aria-busy={pending}>
+      <Segmented
+        label="Time range"
+        value={range}
+        options={RANGE_OPTIONS.map((o) => ({ value: o.key, label: SHORT_LABELS[o.key] }))}
+        onChange={(v) => update("range", v)}
+        className="w-full sm:w-auto"
+      />
       <Dropdown
         id="dashboard-format"
         label="Conversion type"
@@ -80,15 +70,11 @@ export default function DashboardFilters({
         value={format ?? ""}
         onChange={(v) => update("format", v || null)}
         options={formatOptions}
-        className="w-40"
+        className="flex-1 sm:w-52 sm:flex-none"
       />
-
-      {pending ? (
-        <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted" role="status">
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          Updating…
-        </span>
-      ) : null}
+      <span role="status" className="absolute -top-6 right-0">
+        {pending ? <Loader2 className="h-4 w-4 animate-spin text-ink-muted" aria-label="Updating" /> : null}
+      </span>
     </div>
   );
 }

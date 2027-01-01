@@ -137,12 +137,12 @@ export default function Dropdown({
         aria-labelledby={`${baseId}-label ${baseId}`}
         onClick={() => (open ? close(false) : openAt(selectedIndex >= 0 ? selectedIndex : 0))}
         onKeyDown={handleTriggerKeyDown}
-        className="inline-flex w-full items-center justify-between gap-2 rounded-xl border border-line bg-surface-elevated px-3.5 py-3 text-xs font-medium text-ink transition hover:bg-steel-soft focus:border-ember focus:outline-none focus:ring-2 focus:ring-ember/15"
+        className="inline-flex w-full items-center justify-between gap-2 min-h-11 rounded-lg border border-line-strong bg-surface-elevated px-3.5 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-hover"
       >
         <span className="truncate">{selectedLabel}</span>
         <ChevronDown
           className={cn(
-            "h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform",
+            "h-4 w-4 shrink-0 text-ink-muted transition-transform",
             open && "rotate-180"
           )}
         />
@@ -156,7 +156,7 @@ export default function Dropdown({
           aria-labelledby={`${baseId}-label`}
           aria-activedescendant={options[activeIndex] ? `${baseId}-option-${activeIndex}` : undefined}
           onKeyDown={handleListKeyDown}
-          className="absolute left-0 top-[calc(100%+6px)] z-30 w-max min-w-full rounded-xl border border-line bg-surface-elevated py-1.5 shadow-lg outline-none"
+          className="pop-in origin-top absolute left-0 top-[calc(100%+6px)] z-30 w-max min-w-full max-h-72 overflow-y-auto rounded-xl border border-line bg-surface-elevated p-1.5 shadow-lg outline-none"
         >
           {options.map((o, i) => {
             const selected = o.value === value;
@@ -172,14 +172,14 @@ export default function Dropdown({
                   close(true);
                 }}
                 className={cn(
-                  "flex cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 text-xs transition-colors",
+                  "flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2.5 text-sm transition-colors",
                   i === activeIndex
-                    ? "bg-ember-soft text-ember-deep"
-                    : "text-ink hover:bg-surface"
+                    ? "bg-hover text-ink"
+                    : "text-ink"
                 )}
               >
                 <span className="truncate">{o.label}</span>
-                {selected ? <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} /> : null}
+                {selected ? <Check className="h-4 w-4 shrink-0" aria-hidden="true" /> : null}
               </li>
             );
           })}

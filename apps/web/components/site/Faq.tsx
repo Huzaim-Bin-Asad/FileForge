@@ -1,116 +1,148 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Plus } from "lucide-react";
-import { Section, SectionHeading } from "./primitives";
-import Reveal from "./Reveal";
+import { MAX_UPLOAD_LABEL } from "@/lib/uploadLimits";
+import { cn } from "@/lib/utils";
 
-const faqs = [
+const link = "font-medium text-ember-deep underline underline-offset-3";
+
+/** In the order they come up: can I use it, what will I get, why did it fail, where does my file go. */
+const FAQS: { q: string; a: ReactNode }[] = [
   {
-    q: "What happens to my files after conversion?",
-    a: "Conversions happen inside FileForge. Your files are never uploaded to another conversion service. If you're signed in, history stores only metadata, filename, formats, and timestamp, not the file itself.",
+    q: "Do I need an account, and does it cost anything?",
+    a: "No to both. You can convert without signing up, and there is no paid plan. A free account adds a history of your files and keys for the API.",
   },
   {
-    q: "Do I need an account?",
-    a: "No. You can convert without signing up. An account is optional and unlocks conversion history plus profile controls, including sign in with Google.",
+    q: "Will the result look exactly like my original?",
+    a: (
+      <>
+        No. FileForge carries over the text and its basic structure, such as headings, lists and
+        ruled tables. Images, fonts and page layout don’t come across. Each{" "}
+        <Link href="/tools" className={link}>
+          conversion page
+        </Link>{" "}
+        lists what is kept and what isn’t.
+      </>
+    ),
   },
   {
-    q: "Which formats are supported?",
-    a: "Pretty much whatever you'd have sitting on a normal desk: PDF, Word, Excel, PowerPoint, HTML, Markdown, TXT, and EPUB, moving between each other in both directions where it makes sense. More formats are on the roadmap.",
+    q: "Do Excel formulas still work afterwards?",
+    a: "No. You get the result each formula had when the file was last saved, not the formula itself. Keep your original spreadsheet if you need to recalculate.",
   },
   {
-    q: "Is there a file size limit?",
-    a: "Very large files may take longer or fail depending on device memory. For everyday documents like reports, decks, and sheets, FileForge is built to feel snappy.",
+    q: "Can it read scanned PDFs?",
+    a: "No. A scan is a picture of a page, and FileForge doesn’t do text recognition. If you can select the text in your PDF viewer, it will convert.",
   },
   {
-    q: "Is there an API?",
-    a: "A dedicated API is scaffolded and coming next. Today the web converter is the working product. Create an account to hear about early access.",
+    q: "Does it work with languages like Arabic, Chinese or Russian?",
+    a: "Between the other formats, yes. The exception is converting to PDF: only Western European letters can be printed there, and anything else comes out as a question mark.",
   },
   {
-    q: "Can I sign in with Google?",
-    a: "Yes. Use Continue with Google on the login or signup page once Google OAuth credentials are configured for your environment.",
+    q: "Can I use older files, like .doc or .xls?",
+    a: "Not directly. Open the file in Word, Excel or PowerPoint, save it as .docx, .xlsx or .pptx, then convert that copy.",
   },
   {
-    q: "Can I delete my account?",
-    a: "Yes. From Profile you can permanently delete your account and conversion history. Password accounts confirm with your password; accounts that only use Google confirm by typing DELETE.",
+    q: "Why won’t my file convert?",
+    a: "Usually because it is password-protected, damaged, or not the type its name says. Remove the password or save a fresh copy, then try again. E-books with DRM can’t be opened at all.",
   },
   {
-    q: "Do you store converted files?",
-    a: "No. Downloads happen in your browser session. We keep conversion metadata only for accounts that choose to sign in, and only if you want history.",
+    q: `Why is the limit ${MAX_UPLOAD_LABEL}?`,
+    a: "It is the largest upload our hosting accepts in one request, with a little room to spare. Splitting a long PDF or removing its images usually gets it under.",
+  },
+  {
+    q: "Can I convert several files at once?",
+    a: (
+      <>
+        Not on this page, which takes one file at a time. For a batch, send the files one after
+        another from your own code with the{" "}
+        <Link href="/docs" className={link}>
+          API
+        </Link>
+        .
+      </>
+    ),
+  },
+  {
+    q: "What happens to my file?",
+    a: (
+      <>
+        Without an account it is converted in memory, sent back to you and not saved. With an
+        account, the original and the result are saved to your history until you delete them.{" "}
+        <Link href="/file-handling" className={link}>
+          Read the details
+        </Link>
+        .
+      </>
+    ),
+  },
+  {
+    q: "Is my file shared with anyone?",
+    a: "Not with any other conversion service. FileForge converts it on its own server, which is hosted on Vercel. Saved files have no public link and open only with your login or your API key.",
   },
 ];
 
+/** One answer open at a time: opening a question closes the last one. */
 export default function Faq() {
-  const [open, setOpen] = useState(0);
-
+  const [open, setOpen] = useState<number | null>(0);
+  const id = useId();
   return (
-    <Section id="faq" className="bg-section-sand">
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:items-start lg:gap-16">
-        <Reveal variant="left" className="lg:sticky lg:top-28">
-          <SectionHeading
-            index="07 FAQ"
-            title="Straight answers"
-            subtitle="Still curious? Open the converter and try a file. That usually settles it faster than another paragraph."
-          />
-          <Link
-            href="/dashboard"
-            className="mt-6 inline-flex w-full items-center justify-center rounded-xl bg-ember px-5 py-3 text-sm font-semibold text-white transition hover:bg-ember-deep sm:mt-8 sm:w-auto"
-          >
-            Try a conversion
-          </Link>
-        </Reveal>
-
-        <Reveal delay={1} variant="right" className="flex flex-col gap-3">
-          {faqs.map((f, i) => {
-            const isOpen = open === i;
-            return (
-              <div
-                key={f.q}
-                data-open={isOpen}
-                className={`accordion-item overflow-hidden rounded-2xl border transition-colors duration-300 ${
-                  isOpen
-                    ? "border-ember/35 bg-surface-elevated shadow-[0_18px_40px_-30px_rgba(228,87,46,0.55)]"
-                    : "border-line bg-surface-elevated/70 hover:border-ember/25 hover:bg-surface-elevated"
-                }`}
+    <div className="border-t-2 border-ink">
+      {FAQS.map((f, i) => {
+        const active = open === i;
+        return (
+          <div key={f.q} className="border-b border-line-strong">
+            <h3>
+              <button
+                type="button"
+                id={`${id}-q${i}`}
+                aria-expanded={active}
+                aria-controls={`${id}-a${i}`}
+                onClick={() => setOpen(active ? null : i)}
+                className={cn(
+                  "group flex min-h-14 w-full items-center justify-between gap-4 py-3 text-left text-base font-semibold transition-colors duration-300 hover:text-ember-deep sm:min-h-18 sm:py-4 sm:text-xl",
+                  active ? "text-ember-deep" : "text-ink"
+                )}
               >
-                <h3>
-                  <button
-                    type="button"
-                    onClick={() => setOpen(isOpen ? -1 : i)}
-                    aria-expanded={isOpen}
-                    className="flex w-full cursor-pointer items-center justify-between gap-4 px-5 py-4 text-left sm:px-6 sm:py-5"
-                  >
-                    <span
-                      className={`font-display text-[15px] font-bold leading-snug transition-colors duration-300 sm:text-base md:text-lg ${
-                        isOpen ? "text-ember-deep" : "text-ink"
-                      }`}
-                    >
-                      {f.q}
-                    </span>
-                    <span
-                      className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border transition-all duration-300 ${
-                        isOpen
-                          ? "rotate-[135deg] border-ember bg-ember text-white"
-                          : "border-line bg-surface text-ink-muted"
-                      }`}
-                    >
-                      <Plus className="h-3.5 w-3.5" strokeWidth={2.4} />
-                    </span>
-                  </button>
-                </h3>
-                <div className="accordion-panel">
-                  <div>
-                    <p className="accordion-answer px-5 pb-5 text-sm leading-relaxed text-ink-muted sm:px-6 sm:pb-6 sm:text-[15px] md:text-base">
-                      {f.a}
-                    </p>
-                  </div>
-                </div>
+                {f.q}
+                <span
+                  className={cn(
+                    "grid h-7 w-7 sm:h-9 sm:w-9 shrink-0 place-items-center rounded-full border ease-out-soft motion-safe:transition-[rotate,background-color,border-color,color] motion-safe:duration-400",
+                    active
+                      ? "rotate-135 border-ember bg-ember text-on-ember"
+                      : "border-line-strong text-ink group-hover:border-ember-deep group-hover:text-ember-deep"
+                  )}
+                >
+                  <Plus className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
+                </span>
+              </button>
+            </h3>
+            {/* Animating the row from 0fr to 1fr reaches the answer's own height in every browser. */}
+            <div
+              id={`${id}-a${i}`}
+              role="region"
+              aria-labelledby={`${id}-q${i}`}
+              inert={!active}
+              className={cn(
+                "grid ease-out-soft motion-safe:transition-[grid-template-rows] motion-safe:duration-400",
+                active ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+              )}
+            >
+              <div className="min-h-0 overflow-hidden">
+                <p
+                  className={cn(
+                    "max-w-2xl pb-5 text-[15px] leading-relaxed text-ink-muted sm:pb-7 sm:text-[17px] ease-out-soft motion-safe:transition-[opacity,translate] motion-safe:duration-400",
+                    active ? "opacity-100" : "-translate-y-3 opacity-0"
+                  )}
+                >
+                  {f.a}
+                </p>
               </div>
-            );
-          })}
-        </Reveal>
-      </div>
-    </Section>
+            </div>
+          </div>
+        );
+      })}
+    </div>
   );
 }

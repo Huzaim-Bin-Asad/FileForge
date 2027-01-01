@@ -1,3 +1,5 @@
+import { CONVERSION_PAIRS, normalizeExtension } from "./catalog";
+import { ConversionError } from "./errors";
 import type { ConversionResult, ConvertedFile } from "./types";
 import {
   txtToPdf,
@@ -6,8 +8,6 @@ import {
   pdfToMarkdown,
   htmlToPdf,
   pdfToHtml,
-  docxToMarkdown,
-  markdownToDocx,
   docxToPdf,
   pdfToDocx,
   xlsxToPdf,
@@ -16,17 +16,10 @@ import {
   pdfToPptx,
   epubToPdf,
   pdfToEpub,
+  convertDocument,
 } from "./converters";
 
-export class ConversionError extends Error {
-  status: number;
-
-  constructor(message: string, status = 400) {
-    super(message);
-    this.name = "ConversionError";
-    this.status = status;
-  }
-}
+export { ConversionError };
 
 type Handler = (buffer: Buffer, filename: string) => Promise<ConversionResult>;
 
@@ -46,11 +39,7 @@ const CONVERSION_REGISTRY: Record<string, ConversionDefinition> = {
   },
   "pdf-html": {
     supported: true,
-    handlers: { pdf: pdfToHtml, html: htmlToPdf, htm: htmlToPdf },
-  },
-  "word-markdown": {
-    supported: true,
-    handlers: { docx: docxToMarkdown, md: markdownToDocx },
+    handlers: { pdf: pdfToHtml, html: htmlToPdf },
   },
   "pdf-word": {
     supported: true,
@@ -69,6 +58,18 @@ const CONVERSION_REGISTRY: Record<string, ConversionDefinition> = {
     handlers: { epub: epubToPdf, pdf: pdfToEpub },
   },
 };
+
+// Every pair without PDF goes through the shared document model (document.ts).
+for (const { type, extensions } of CONVERSION_PAIRS) {
+  const [a, b] = extensions;
+  CONVERSION_REGISTRY[type] ??= {
+    supported: true,
+    handlers: {
+      [a]: (buffer, filename) => convertDocument(buffer, filename, a, b),
+      [b]: (buffer, filename) => convertDocument(buffer, filename, b, a),
+    },
+  };
+}
 
 function getExtension(filename: string): string {
   const match = filename.match(/\.([^.]+)$/);
@@ -100,7 +101,7 @@ export function resolveConversionHandler(
   }
 
   const sourceFormat = getExtension(filename);
-  const handler = definition.handlers[sourceFormat];
+  const handler = definition.handlers[normalizeExtension(sourceFormat)];
 
   if (!handler) {
     const expected = Object.keys(definition.handlers)

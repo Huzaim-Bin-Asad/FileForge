@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { IconButton } from "@/components/ui/Button";
+import { cn } from "@/lib/utils";
 
 interface ModalProps {
   open: boolean;
@@ -11,73 +13,89 @@ interface ModalProps {
   description?: string;
   children: ReactNode;
   /** Constrain the panel width. Default "md". */
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md";
 }
 
-const SIZES = {
-  sm: "max-w-sm",
-  md: "max-w-lg",
-  lg: "max-w-2xl",
-};
+const FOCUSABLE =
+  'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
-export default function Modal({
-  open,
-  onClose,
-  title,
-  description,
-  children,
-  size = "md",
-}: ModalProps) {
+export default function Modal({ open, ...rest }: ModalProps) {
+  if (!open || typeof document === "undefined") return null;
+  return createPortal(<Dialog {...rest} />, document.body);
+}
+
+/** Mounted only while open, so mount/unmount is exactly open/close. */
+function Dialog({ onClose, title, description, children, size = "md" }: Omit<ModalProps, "open">) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const id = useId();
+
+  // Move focus in on open, and hand it back to whatever opened the dialog.
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
+    const opener = document.activeElement as HTMLElement | null;
+    const panel = panelRef.current;
+    // An autoFocus field inside has already taken focus; leave it there.
+    if (panel && !panel.contains(document.activeElement)) panel.focus();
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
-      document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
+      if (opener?.isConnected) opener.focus();
     };
-  }, [open, onClose]);
+  }, []);
 
-  if (!open || typeof document === "undefined") return null;
+  function handleKeyDown(e: React.KeyboardEvent) {
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      onClose();
+      return;
+    }
+    if (e.key !== "Tab" || !panelRef.current) return;
+    const items = panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE);
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (!first || !last) return;
+    const current = document.activeElement;
+    if (e.shiftKey && (current === first || current === panelRef.current)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && current === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-    >
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" onKeyDown={handleKeyDown}>
+      <div className="fade-in absolute inset-0 bg-black/50" onClick={onClose} />
       <div
-        className="absolute inset-0 bg-ink/40 backdrop-blur-sm"
-        onClick={onClose}
-      />
-      <div
-        className={`modal-panel relative w-full ${SIZES[size]} max-h-[90vh] overflow-y-auto rounded-t-2xl border border-line bg-surface-elevated sm:rounded-3xl`}
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={`${id}-title`}
+        aria-describedby={description ? `${id}-desc` : undefined}
+        tabIndex={-1}
+        className={cn(
+          "modal-panel relative max-h-[90dvh] w-full overflow-y-auto overscroll-contain rounded-t-xl border border-line bg-surface-elevated p-5 outline-none sm:rounded-xl sm:p-6",
+          size === "sm" ? "sm:max-w-sm" : "sm:max-w-lg"
+        )}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4 sm:px-6">
-          <div>
-            <h2 className="font-display text-base font-bold text-ink sm:text-lg">
+        <div className="mb-4 flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h2 id={`${id}-title`} className="type-display text-2xl sm:text-3xl text-ink">
               {title}
             </h2>
             {description ? (
-              <p className="mt-0.5 text-sm text-ink-muted">{description}</p>
+              <p id={`${id}-desc`} className="mt-2 text-sm break-words text-ink-muted">
+                {description}
+              </p>
             ) : null}
           </div>
-          <button
-            onClick={onClose}
-            aria-label="Close"
-            className="-mr-1.5 -mt-1 shrink-0 rounded-lg p-1.5 text-ink-muted transition hover:bg-surface hover:text-ink"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <IconButton label="Close" onClick={onClose} className="-mt-1.5 -mr-2">
+            <X className="h-5 w-5" aria-hidden="true" />
+          </IconButton>
         </div>
-        <div className="px-5 py-5 sm:px-6">{children}</div>
+        {children}
       </div>
-    </div>,
-    document.body
+    </div>
   );
 }

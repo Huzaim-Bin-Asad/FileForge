@@ -1,43 +1,25 @@
-import { ReactNode } from "react";
+import type { ReactNode } from "react";
+import { container } from "@/components/site/Section";
+import { cn } from "@/lib/utils";
 
-interface AuthShellProps {
+export default function AuthShell({
+  title,
+  subtitle,
+  children,
+}: {
   title: string;
   subtitle?: string;
   children: ReactNode;
-}
-
-export default function AuthShell({ title, subtitle, children }: AuthShellProps) {
+}) {
   return (
-    <div className="bg-forge relative flex flex-1">
-      <div className="bg-grid absolute inset-0 opacity-50" />
-      <div className="relative mx-auto flex w-full max-w-6xl flex-col items-stretch gap-10 px-6 py-16 lg:flex-row lg:items-center lg:py-20">
-        <div className="flex-1 lg:pr-8">
-          <h1 className="font-display text-4xl font-bold tracking-tight text-ink sm:text-5xl">
-            {title}
-          </h1>
-          {subtitle && (
-            <p className="mt-3 max-w-md text-ink-muted">{subtitle}</p>
-          )}
-          <ul className="mt-8 hidden space-y-3 text-sm text-ink-muted lg:block">
-            <li className="flex items-center gap-2">
-              <span className="h-1.5 w-1.5 rounded-full bg-ember" />
-              Convert PDF, Word, Excel, PowerPoint, and more
-            </li>
-            <li className="flex items-center gap-2">
-              <span className="h-1.5 w-1.5 rounded-full bg-ember" />
-              Private in-app processing, no third-party uploads
-            </li>
-            <li className="flex items-center gap-2">
-              <span className="h-1.5 w-1.5 rounded-full bg-ember" />
-              Save conversion history when you sign in
-            </li>
-          </ul>
+    <div className="on-ink flex flex-1 items-center">
+      <div className={cn(container, "grid items-center gap-5 py-6 sm:gap-8 sm:py-16 lg:grid-cols-2 lg:gap-16")}>
+        <div className="mx-auto w-full max-w-md lg:mx-0 lg:max-w-none">
+          <h1 className="unveil type-display text-4xl text-ink sm:text-6xl lg:text-8xl">{title}</h1>
+          {subtitle ? <p className="mt-2 max-w-md sm:mt-4 sm:text-lg text-ink-muted">{subtitle}</p> : null}
         </div>
-
-        <div className="w-full max-w-md lg:ml-auto">
-          <div className="border border-line bg-surface-elevated p-7 shadow-sm sm:p-8">
-            {children}
-          </div>
+        <div className="on-paper dog-ear mx-auto w-full max-w-md rounded-xl bg-surface-elevated p-4 pt-9 sm:p-8 sm:pt-12 lg:mr-0">
+          {children}
         </div>
       </div>
     </div>

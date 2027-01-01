@@ -10,18 +10,27 @@ export default function ForgotPasswordForm() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    setError(null);
     setLoading(true);
     try {
-      await fetch("/api/auth/forgot-password", {
+      const response = await fetch("/api/auth/forgot-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email }),
       });
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        setError(data?.error ?? "Something went wrong. Try again.");
+        return;
+      }
       // Always show the same confirmation, whether or not the account exists.
       setSubmitted(true);
+    } catch {
+      setError("Something went wrong. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -38,6 +47,7 @@ export default function ForgotPasswordForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
+      {error && <Alert>{error}</Alert>}
       <Input
         label="Email"
         type="email"
@@ -50,7 +60,7 @@ export default function ForgotPasswordForm() {
         Send reset link
       </Button>
       <p className="text-center text-sm text-ink-muted">
-        <Link href="/login" className="font-medium text-ember hover:text-ember-deep">
+        <Link href="/login" className="font-medium text-ember-deep underline underline-offset-3 hover:text-ink">
           Back to log in
         </Link>
       </p>

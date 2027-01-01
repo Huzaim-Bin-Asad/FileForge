@@ -1,7 +1,5 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { count, eq } from "drizzle-orm";
-import { Plus } from "lucide-react";
 import { db } from "@/lib/db/client";
 import { conversions } from "@/lib/db/schema";
 import { getSessionUser } from "@/lib/auth/session";
@@ -12,9 +10,12 @@ import { formatBytes, formatDurationMs } from "@/lib/dashboard/stats";
 import { getCurrentBillingPeriodUsage } from "@/lib/usage";
 import WorkspaceShell from "@/components/workspace/WorkspaceShell";
 import DashboardFilters from "@/components/dashboard/DashboardFilters";
-import StatTile from "@/components/dashboard/StatTile";
+import StatRow from "@/components/dashboard/StatRow";
 import VolumeChart from "@/components/dashboard/VolumeChart";
-import { BreakdownPanel, Panel, RecentPanel, ReliabilityPanel } from "@/components/dashboard/Panels";
+import { BreakdownPanel, RecentPanel } from "@/components/dashboard/Panels";
+import { ButtonLink } from "@/components/ui/Button";
+import Card, { EmptyState } from "@/components/ui/Card";
+import TextLink from "@/components/ui/TextLink";
 
 export const metadata = {
   title: "Dashboard | FileForge",
@@ -49,101 +50,79 @@ export default async function DashboardPage({
   const attempts = data.jobs.completed + data.jobs.failed;
   const successRate = attempts === 0 ? null : (data.jobs.completed / attempts) * 100;
 
+  const stats = [
+    {
+      label: "Conversions",
+      value: data.totals.count.toLocaleString("en-US"),
+      current: data.totals.count,
+      previous: data.totals.prevCount,
+      hint: "all time",
+    },
+    {
+      label: "Data converted",
+      value: formatBytes(Math.round(data.totals.bytes)),
+      current: data.totals.bytes,
+      previous: data.totals.prevBytes,
+      hint: "all time",
+    },
+    {
+      label: "Succeeded",
+      value: successRate === null ? "–" : `${successRate.toFixed(successRate === 100 ? 0 : 1)}%`,
+      hint: attempts === 0 ? "no attempts yet" : `${data.jobs.completed} of ${attempts} attempts`,
+    },
+    {
+      label: "Average time",
+      value:
+        data.jobs.avgProcessingMs === null
+          ? "–"
+          : formatDurationMs(Math.round(data.jobs.avgProcessingMs)),
+      hint: "per conversion",
+    },
+  ];
+
+  if (lifetimeTotal === 0) {
+    return (
+      <WorkspaceShell title="Dashboard">
+        <EmptyState
+          title="Convert your first file"
+          action={
+            <ButtonLink href="/convert" prefetch={false}>
+              Open the converter
+            </ButtonLink>
+          }
+        >
+          Your totals, trends and recent files will show up here afterwards.
+        </EmptyState>
+      </WorkspaceShell>
+    );
+  }
+
   return (
     <WorkspaceShell
       title="Dashboard"
-      subtitle={`${user.email} · ${rangeLabel}`}
-      action={
-        <Link
-          href="/convert"
-          className="inline-flex items-center gap-1.5 rounded-xl bg-ember px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-ember-deep"
-        >
-          <Plus className="h-4 w-4" strokeWidth={2.2} />
-          New conversion
-        </Link>
-      }
+      subtitle={rangeLabel}
+      action={<DashboardFilters range={rangeKey} format={format} formats={FORMAT_OPTIONS} />}
     >
-      {lifetimeTotal === 0 ? (
-        <div className="rounded-2xl border border-dashed border-line bg-surface-elevated px-6 py-16 text-center">
-          <p className="font-display text-lg font-bold text-ink">No conversions yet</p>
-          <p className="mt-2 text-sm text-ink-muted">
-            Convert a file and your stats, charts, and recent files will show up here.
-          </p>
-          <Link
-            href="/convert"
-            className="mt-6 inline-flex rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink transition hover:bg-steel-soft"
-          >
-            Open the converter
-          </Link>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-4 sm:gap-5">
-          <DashboardFilters range={rangeKey} format={format} formats={FORMAT_OPTIONS} />
-
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            <StatTile
-              label="Conversions"
-              value={data.totals.count.toLocaleString("en-US")}
-              current={data.totals.count}
-              previous={data.totals.prevCount}
-              hint="all time"
-              spark={data.series.map((p) => p.count)}
-            />
-            <StatTile
-              label="Data processed"
-              value={formatBytes(Math.round(data.totals.bytes))}
-              current={data.totals.bytes}
-              previous={data.totals.prevBytes}
-              hint="all time"
-              spark={data.series.map((p) => p.bytes)}
-            />
-            <StatTile
-              label="Success rate"
-              value={successRate === null ? "—" : `${successRate.toFixed(successRate === 100 ? 0 : 1)}%`}
-              hint={attempts === 0 ? "no attempts yet" : `${data.jobs.completed} of ${attempts} attempts`}
-            />
-            <StatTile
-              label="Avg processing time"
-              value={
-                data.jobs.avgProcessingMs === null
-                  ? "—"
-                  : formatDurationMs(Math.round(data.jobs.avgProcessingMs))
-              }
-              hint="per completed conversion"
-            />
-          </div>
-
-          <section className="min-w-0 rounded-2xl border border-line bg-surface-elevated p-4 sm:p-5">
+      <div className="flex flex-col gap-5">
+        <Card className="p-0 sm:p-0">
+          <StatRow stats={stats} />
+          <div className="border-t border-line p-5 sm:p-6">
             <VolumeChart series={data.series} bucket={data.range.bucket} />
-          </section>
-
-          <div className="grid min-w-0 gap-4 sm:gap-5 lg:grid-cols-2">
-            <BreakdownPanel breakdown={data.breakdown} />
-            <ReliabilityPanel jobs={data.jobs} />
           </div>
+        </Card>
 
+        <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[1.5fr_1fr]">
           <RecentPanel recent={data.recent} />
-
-          <Panel
-            title="This month's usage"
-            description="Current billing period — not affected by the filters above"
-          >
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              {[
-                { label: "Files processed", value: String(usage.file_processed.amount) },
-                { label: "API requests", value: String(usage.api_request.amount) },
-                { label: "Processing time", value: formatDurationMs(usage.processing_time.amount) },
-                { label: "Bandwidth", value: formatBytes(usage.bandwidth.amount) },
-              ].map((s) => (
-                <div key={s.label} className="min-w-0">
-                  <p className="truncate text-xs text-ink-muted">{s.label}</p>
-                  <p className="mt-1 font-display text-xl font-bold text-ink">{s.value}</p>
-                </div>
-              ))}
-            </div>
-          </Panel>
+          <BreakdownPanel breakdown={data.breakdown} />
         </div>
-      )}
+
+        <p className="text-sm text-ink-muted">
+          This calendar month: {usage.file_processed.amount.toLocaleString("en-US")} files,{" "}
+          {usage.api_request.amount.toLocaleString("en-US")} API requests,{" "}
+          {formatBytes(usage.bandwidth.amount)} transferred.{" "}
+          <TextLink href="/profile?tab=usage">See usage</TextLink>
+        </p>
+      </div>
     </WorkspaceShell>
   );
 }

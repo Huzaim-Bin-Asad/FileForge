@@ -1,5 +1,6 @@
 import AuthShell from "@/components/auth/AuthShell";
 import Alert from "@/components/ui/Alert";
+import { ButtonLink } from "@/components/ui/Button";
 import ResetPasswordForm from "@/components/auth/ResetPasswordForm";
 
 export const metadata = {
@@ -16,15 +17,17 @@ export default async function ResetPasswordPage({
   return (
     <AuthShell
       title="Choose a new password"
-      subtitle="Pick something strong, at least 8 characters."
+      subtitle="Use at least 8 characters."
     >
       {token ? (
         <ResetPasswordForm token={token} />
       ) : (
-        <Alert>
-          This reset link is missing its token. Request a new one from the
-          forgot-password page.
-        </Alert>
+        <div className="space-y-5">
+          <Alert>This reset link is incomplete. Request a new one.</Alert>
+          <ButtonLink href="/forgot-password" className="w-full">
+            Send a new link
+          </ButtonLink>
+        </div>
       )}
     </AuthShell>
   );

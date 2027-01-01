@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db } from "@/lib/db/client";
 import { collections, conversions } from "@/lib/db/schema";
 import { getSessionUser } from "@/lib/auth/session";
+import { deleteConversionForUser } from "@/lib/conversionStorage";
 
 export const runtime = "nodejs";
 
@@ -44,6 +45,23 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     .returning({ id: conversions.id });
 
   if (!updated) {
+    return NextResponse.json({ error: "Conversion not found." }, { status: 404 });
+  }
+  return NextResponse.json({ ok: true });
+}
+
+/** Deletes the history entry and both stored files (original and result). */
+export async function DELETE(_req: NextRequest, { params }: Params) {
+  const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Not authenticated." }, { status: 401 });
+  }
+  const { id } = await params;
+
+  const result = z.string().uuid().safeParse(id).success
+    ? await deleteConversionForUser(user.id, id)
+    : { deleted: false };
+  if (!result.deleted) {
     return NextResponse.json({ error: "Conversion not found." }, { status: 404 });
   }
   return NextResponse.json({ ok: true });

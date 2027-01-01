@@ -16,7 +16,7 @@ export default async function SignupPage() {
   return (
     <AuthShell
       title="Create your account"
-      subtitle="Sign up with Google or email, then convert with history saved."
+      subtitle="Free. Your converted files are saved so you can download them again."
     >
       <SignupForm />
     </AuthShell>
