@@ -34,7 +34,7 @@ export default function ToolFolders() {
 
   return (
     <div>
-      <div role="tablist" aria-label="Format you have" onKeyDown={onKeyDown} className="flex items-end">
+      <div role="tablist" aria-label="Format you have" onKeyDown={onKeyDown} className="grid grid-cols-4 gap-2 sm:flex sm:items-end sm:gap-0">
         {FORMATS.map((ext, i) => {
           const active = ext === open;
           return (
@@ -52,13 +52,21 @@ export default function ToolFolders() {
               tabIndex={active ? 0 : -1}
               onClick={() => setOpen(ext)}
               // Each tab tucks under the one before it, and the open one lies on top.
-              style={{ backgroundColor: folder(ext), zIndex: active ? FORMATS.length + 1 : FORMATS.length - i }}
+              style={{ "--tab": folder(ext), zIndex: active ? FORMATS.length + 1 : FORMATS.length - i } as CSSProperties}
               className={cn(
-                "relative min-w-0 overflow-hidden rounded-t-lg font-semibold whitespace-nowrap text-white ease-out-soft focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white motion-safe:transition-[flex-grow,width,height] motion-safe:duration-300 sm:flex-none sm:rounded-t-xl sm:not-first:-ml-2.5 sm:not-first:pl-2.5",
-                active ? "h-13 grow-2 basis-0 sm:h-14 sm:w-34 lg:w-52" : "h-11 grow basis-0 sm:h-12 sm:w-18 sm:hover:h-13 lg:w-22"
+                "relative grid h-12 min-w-0 place-items-center overflow-hidden rounded-lg border font-semibold whitespace-nowrap ease-out-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-deep motion-safe:transition-[width,height] motion-safe:duration-300 sm:block sm:flex-none sm:rounded-t-xl sm:rounded-b-none sm:border-0 sm:bg-(--tab) sm:text-white sm:focus-visible:-outline-offset-4 sm:focus-visible:outline-white sm:not-first:-ml-2.5 sm:not-first:pl-2.5",
+                active
+                  ? "border-transparent bg-(--tab) text-white sm:h-14 sm:w-34 lg:w-52"
+                  : "border-line-strong bg-surface-elevated sm:h-12 sm:w-18 sm:hover:h-13 lg:w-22"
               )}
             >
-              <span className={cn("type-narrow text-[13px] font-bold tracking-wide uppercase sm:text-sm", active && "sm:hidden")}>
+              {active ? null : <FormatTag ext={ext} className="h-7 w-13 text-sm sm:hidden" />}
+              <span
+                className={cn(
+                  "type-narrow text-base font-bold tracking-wide uppercase sm:text-sm",
+                  active ? "sm:hidden" : "hidden sm:inline"
+                )}
+              >
                 {ext}
               </span>
               {active ? <span className="fade-in hidden sm:inline lg:text-lg">{FORMAT_NAMES[ext]}</span> : null}
@@ -75,10 +83,10 @@ export default function ToolFolders() {
           aria-labelledby={`folder-tab-${from}`}
           hidden={from !== open}
           style={{ backgroundColor: folder(from) }}
-          className="rounded-b-xl p-2.5 sm:rounded-tr-xl sm:p-5"
+          className="mt-3 rounded-xl p-3 sm:mt-0 sm:rounded-tl-none sm:p-5"
         >
-          <div className="grid grid-cols-2 gap-2 sm:gap-3.5 lg:grid-cols-4">
-            <h3 className="unveil type-display flex flex-col justify-center px-2 text-[min(7.4vw,2rem)] text-white sm:px-3 sm:text-5xl lg:text-6xl">
+          <div className="grid gap-1.5 sm:grid-cols-2 sm:gap-3.5 lg:grid-cols-4">
+            <h3 className="unveil type-display flex gap-x-[0.25em] px-1 pt-1 pb-2 text-3xl text-white sm:flex-col sm:justify-center sm:px-3 sm:py-0 sm:text-5xl lg:text-6xl">
               <span>From</span>
               <span>{FORMAT_NAMES[from]}</span>
             </h3>
@@ -95,23 +103,23 @@ export default function ToolFolders() {
                     "--line-strong": lighter(from, 38),
                     "--wipe": color(t.to),
                     "--wipe-ink": "#fff",
-                    backgroundColor: lighter(from, 11),
+                    "--sheet": lighter(from, 11),
                     animationDelay: `${i * 35}ms`,
                   } as CSSProperties
                 }
-                className="dog-ear wipe row-in group flex min-h-24 flex-col justify-between gap-3 rounded-lg rounded-tr-none p-3 text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:min-h-48 sm:p-5"
+                className="sm:dog-ear wipe row-in group flex min-h-13 items-center gap-3 rounded-lg bg-white px-3 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:min-h-48 sm:flex-col sm:items-stretch sm:justify-between sm:rounded-tr-none sm:bg-(--sheet) sm:p-5 sm:text-white"
               >
                 <span aria-hidden="true">
-                  <FormatTag ext={t.to} className="outline-white/80 group-hover:outline-2 sm:h-8 sm:w-14 sm:text-base" />
+                  <FormatTag ext={t.to} className="h-7 w-13 text-sm outline-white/80 group-hover:outline-2 sm:h-8 sm:w-14 sm:text-base" />
                 </span>
-                <span>
+                <span className="grow sm:grow-0">
                   <span className="flex items-center justify-between gap-2">
-                    <span className="type-display text-[min(5.3vw,1.25rem)] sm:text-3xl">
+                    <span className="type-display text-xl sm:text-3xl">
                       <span className="sr-only">{FORMAT_NAMES[from]} to </span>
                       {FORMAT_NAMES[t.to]}
                     </span>
                     <ArrowUpRight
-                      className="hidden h-5 w-5 shrink-0 ease-out-soft motion-safe:transition-transform motion-safe:duration-250 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 sm:block"
+                      className="h-5 w-5 shrink-0 ease-out-soft motion-safe:transition-transform motion-safe:duration-250 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                       aria-hidden="true"
                     />
                   </span>
