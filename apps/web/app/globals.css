@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * Petrol ink on cool paper, white sheets, one hot accent taken from the app
+ * Petrol ink on lavender-white paper, white sheets, one hot accent taken from the app
  * icon. --ember is a fill and always carries dark text; --ember-deep is the
  * same accent for text, links and focus rings. Format colors (--fmt-*) mean
  * "this file type" and are used for nothing else.
@@ -13,16 +13,16 @@
 .on-paper {
   --ink: #10272a;
   --ink-muted: #4c6163;
-  --surface: #edf2f1;
+  --surface: #f1eff8;
   --surface-elevated: #ffffff;
-  --line: #d2dcda;
-  --line-strong: #93a5a4;
+  --line: #d9d5e6;
+  --line-strong: #9a96ae;
   --ember: #ff5b22;
   --ember-deep: #b93608;
   --ember-soft: #ffece4;
   /* Text on an --ember fill. Recomputed for custom palettes in lib/appearance.ts. */
   --on-ember: #10272a;
-  --hover: #e1e9e7;
+  --hover: #e6e2f1;
   --warning: #805200;
   --warning-soft: #fdf3dc;
   --success: #12653c;
@@ -622,9 +622,6 @@
   }
   .wipe::before {
     transition: transform 0.38s var(--ease-out-soft);
-  }
-  .ribbon[data-paused] .ribbon-track {
-    animation-play-state: paused;
   }
 
   /*
