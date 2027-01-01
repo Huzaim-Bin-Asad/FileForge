@@ -331,18 +331,6 @@
     transform: translateX(-33.3333%);
   }
 }
-/* From just outside the left edge, so the original is alone in the frame until it moves. */
-@keyframes proof-sweep {
-  from {
-    --p: -0.2;
-  }
-}
-@keyframes proof-from {
-  from {
-    opacity: 0;
-    transform: translateY(1rem);
-  }
-}
 /* Out from behind the source tag, which is opaque and sits on top. */
 @keyframes unfold {
   from {
@@ -596,11 +584,15 @@
   .ribbon-track {
     animation: ribbon calc(var(--beat) * var(--sheets)) linear infinite;
   }
-  .proof-sweep {
-    animation: proof-sweep 1.6s 1.4s cubic-bezier(0.65, 0, 0.2, 1) backwards;
+  /* The line slides back off the original, then across it again. Durations match FormatProof.tsx. */
+  .proof[data-line="back"] {
+    transition: --p 0.5s cubic-bezier(0.5, 0, 0.3, 1);
   }
-  .proof-sweep > :first-child {
-    animation: proof-from 0.45s var(--ease-out-soft) backwards;
+  .proof[data-line="across"] {
+    transition: --p 1.2s cubic-bezier(0.65, 0, 0.2, 1);
+  }
+  .proof-source {
+    animation: fade-in 0.4s ease-out backwards;
   }
   .wipe {
     transition: color 0.3s var(--ease-out-soft), scale 0.15s;

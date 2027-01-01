@@ -6,7 +6,7 @@ import { ArrowLeftRight, ArrowRight, ChevronsLeftRight } from "lucide-react";
 import Button from "@/components/ui/Button";
 import { FormatTag } from "@/components/convert/FormatIcon";
 import { SOURCES, resultFor } from "@/components/site/proofViews";
-import { FORMAT_NAMES, TOOLS, toolName } from "@/lib/tools";
+import { FORMAT_NAMES, TOOLS, toolName, type Tool } from "@/lib/tools";
 import { cn } from "@/lib/utils";
 
 const FORMATS = Object.keys(FORMAT_NAMES);
@@ -14,30 +14,55 @@ const find = (from: string, to: string) => TOOLS.find((t) => t.from === from && 
 
 /** Where the line stops: far enough right that the whole result can be read. */
 const RESTING = 95;
+/** Just outside the left edge, where only the original shows. */
+const OUTSIDE = -20;
+/** The line's way back (0.5s in globals.css) and a beat on the original. */
+const BACK_MS = 750;
+const FIRST_LOOK_MS = 600;
 
 /** A sample file and its conversion, with a line you can drag between the two. */
 export default function FormatProof() {
   const [tool, setTool] = useState(() => find("pdf", "docx")!);
-  // Only the original at first, with the line waiting outside the left edge. Once
-  // in view it stays whole for a moment, then the line crosses it.
-  const [split, setSplit] = useState(-20);
-  const [playing, setPlaying] = useState(false);
-  // Counts sweeps, so each new pair replays it.
-  const [run, setRun] = useState(0);
+  // The pair whose result is on the sheet. It trails `tool` while the line slides
+  // back, so a result is only ever swapped while it is out of sight.
+  const [shown, setShown] = useState(tool);
+  // The original being replaced, kept underneath while the new one fades in.
+  const [previous, setPrevious] = useState(tool.from);
+  const [split, setSplit] = useState(OUTSIDE);
+  const [line, setLine] = useState<"back" | "across" | undefined>();
   const frame = useRef<HTMLDivElement>(null);
+  const timer = useRef(0);
   const { from, to } = tool;
-  const result = resultFor(from, to);
 
-  function sweep() {
-    setSplit(RESTING);
-    setPlaying(true);
-    setRun((n) => n + 1);
+  function across(next: Tool, delay: number) {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      setShown(next);
+      setLine("across");
+      setSplit(RESTING);
+    }, delay);
   }
 
   /** Picking the format that is already on the other side trades the two places. */
   function show(nextFrom: string, nextTo: string) {
-    setTool(find(nextFrom, nextTo) ?? find(to, from)!);
-    sweep();
+    const next = find(nextFrom, nextTo) ?? find(to, from)!;
+    if (next.from !== from) setPrevious(from);
+    setTool(next);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      across(next, 0);
+      return;
+    }
+    setLine("back");
+    setSplit(OUTSIDE);
+    across(next, BACK_MS);
+  }
+
+  /** Taking hold of the line ends the animation. */
+  function drag(value: number) {
+    window.clearTimeout(timer.current);
+    setShown(tool);
+    setLine(undefined);
+    setSplit(value);
   }
 
   useEffect(() => {
@@ -46,13 +71,20 @@ export default function FormatProof() {
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (!entry?.isIntersecting) return;
-        sweep();
+        // Picking a format before this fires has already started the line.
+        if (!timer.current) across(tool, FIRST_LOOK_MS);
         observer.disconnect();
       },
       { threshold: 0.4 }
     );
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(timer.current);
+      timer.current = 0;
+    };
+    // Only the first pair is started by scrolling to it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
@@ -80,19 +112,22 @@ export default function FormatProof() {
           className="@container relative h-[19rem] overflow-hidden border border-line-strong select-none has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-ember-deep sm:h-[34rem]"
         >
           <div
-            key={run}
-            className={cn("proof absolute inset-0", playing && "proof-sweep")}
+            className="proof absolute inset-0"
+            data-line={line}
             style={{ "--p": split / 100 } as React.CSSProperties}
             aria-hidden="true"
           >
             <div className="absolute inset-0">
-              {SOURCES[from]}
+              {previous !== from ? <div className="absolute inset-0">{SOURCES[previous]}</div> : null}
+              <div key={from} className="proof-source absolute inset-0">
+                {SOURCES[from]}
+              </div>
               <SideLabel side="From" ext={from} className="bg-ink text-surface-elevated" />
             </div>
             {/* The label sits in the same place on both layers, so it changes as the line passes. */}
             <div className="proof-to absolute inset-0">
-              {result.view}
-              <SideLabel side="To" ext={to} className="bg-ember text-on-ember" />
+              {resultFor(shown.from, shown.to).view}
+              <SideLabel side="To" ext={shown.to} className="bg-ember text-on-ember" />
             </div>
             <span className="proof-line">
               <span className="absolute top-1/2 left-1/2 grid h-11 w-11 -translate-1/2 place-items-center rounded-full bg-ember text-on-ember">
@@ -105,11 +140,7 @@ export default function FormatProof() {
             min={0}
             max={100}
             value={Math.max(split, 0)}
-            onChange={(e) => {
-              // Taking hold of the line ends the animation.
-              setPlaying(false);
-              setSplit(Number(e.target.value));
-            }}
+            onChange={(e) => drag(Number(e.target.value))}
             aria-label={`Compare the ${FORMAT_NAMES[from]} file with its ${FORMAT_NAMES[to]} version`}
             aria-valuetext={`${Math.max(split, 0)}% ${FORMAT_NAMES[to]}`}
             className="proof-range"
@@ -119,7 +150,7 @@ export default function FormatProof() {
 
       <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-3 lg:col-start-2 lg:px-5">
         <p aria-live="polite" className="max-w-2xl sm:text-lg text-ink">
-          <span className="font-semibold">{toolName(tool)}.</span> {result.note}
+          <span className="font-semibold">{toolName(tool)}.</span> {resultFor(from, to).note}
         </p>
         <Link
           href={`/tools/${tool.slug}`}
