@@ -137,7 +137,7 @@ export default function TwoFactorSettings({
           Two-factor authentication is on. Save these backup codes somewhere
           safe — each works once, and they won&apos;t be shown again.
         </Alert>
-        <div className="grid grid-cols-2 gap-2 rounded-lg bg-hover p-4 font-mono text-sm text-ink sm:grid-cols-4">
+        <div data-copyable className="grid grid-cols-2 gap-2 rounded-lg bg-hover p-4 font-mono text-sm text-ink sm:grid-cols-4">
           {backupCodes.map((c) => (
             <span key={c}>{c}</span>
           ))}
@@ -155,7 +155,7 @@ export default function TwoFactorSettings({
           In your authenticator app (Google Authenticator, 1Password, Authy,
           etc.), add a new account and enter this code manually:
         </p>
-        <p className="rounded-lg bg-hover px-4 py-3 text-center font-mono text-lg tracking-widest break-all text-ink">
+        <p data-copyable className="rounded-lg bg-hover px-4 py-3 text-center font-mono text-lg tracking-widest break-all text-ink">
           {secret}
         </p>
         <Input
