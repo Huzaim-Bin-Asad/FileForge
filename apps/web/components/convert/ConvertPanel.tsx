@@ -9,8 +9,11 @@ import Card, { CardHeader } from "@/components/ui/Card";
 import Dropdown from "@/components/ui/Dropdown";
 import FileDropzone, { SelectedFile } from "@/components/convert/FileDropzone";
 import TargetPicker from "@/components/convert/TargetPicker";
+import StylePicker from "@/components/templates/StylePicker";
+import { useStyleChoice } from "@/components/templates/useStyleChoice";
 import { useFileChoice } from "@/components/convert/useFileChoice";
 import { requestConversion, saveBlob } from "@/lib/convert/client";
+import type { Template } from "@/lib/templates";
 import { FORMAT_NAMES } from "@/lib/tools";
 import {
   addAttempt,
@@ -50,13 +53,16 @@ export default function ConvertPanel({
   sessionId,
   serverAttempts,
   collections = [],
+  templates = [],
 }: {
   sessionId: string;
   serverAttempts: ServerAttempt[];
   collections?: CollectionRef[];
+  templates?: Template[];
 }) {
   const router = useRouter();
   const { file, select, targets, target, setTarget, problem } = useFileChoice();
+  const { choice, setChoice } = useStyleChoice(target?.targetExt);
   const [collectionId, setCollectionId] = useState("");
   // In-flight attempts live in a module-level store keyed by session, not
   // local state — a conversion started here keeps its entry even if the user
@@ -113,7 +119,7 @@ export default function ConvertPanel({
       status: "processing",
     });
 
-    const result = await requestConversion({ file, type: target.type, sessionId, collectionId });
+    const result = await requestConversion({ file, type: target.type, sessionId, collectionId, style: choice });
     if (!result.ok) {
       patchAttempt(sessionId, id, {
         status: "failed",
@@ -154,6 +160,16 @@ export default function ConvertPanel({
             ) : (
               <>
                 <TargetPicker targets={targets} value={target} onChange={setTarget} disabled={busy} />
+                {target ? (
+                  <StylePicker
+                    format={target.targetExt}
+                    choice={choice}
+                    onChange={setChoice}
+                    templates={templates}
+                    signedIn
+                    disabled={busy}
+                  />
+                ) : null}
                 {collections.length > 0 && (
                   <div>
                     <p className="mb-2 text-sm font-medium text-ink" aria-hidden="true">

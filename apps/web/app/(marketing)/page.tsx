@@ -8,6 +8,7 @@ import { Section, container } from "@/components/site/Section";
 import ToolFolders from "@/components/site/ToolFolders";
 import { ButtonLink } from "@/components/ui/Button";
 import { getSessionUser } from "@/lib/auth/session";
+import { listTemplatesOrNone } from "@/lib/templates";
 import { apiExamples, getAppUrl } from "@/lib/apiExamples";
 import { TOOLS } from "@/lib/tools";
 import { cn } from "@/lib/utils";
@@ -28,6 +29,7 @@ export default async function Home({
   }
 
   const signedIn = user !== null;
+  const templates = user ? await listTemplatesOrNone(user.id) : [];
 
   return (
     <>
@@ -49,7 +51,7 @@ export default async function Home({
                   : "Free, with no account, and we don’t keep your file."}
               </p>
             </div>
-            <QuickConvert signedIn={signedIn} />
+            <QuickConvert signedIn={signedIn} templates={templates} />
           </div>
         </div>
       </section>

@@ -6,6 +6,7 @@ import QuickConvert from "@/components/convert/QuickConvert";
 import { FormatPair } from "@/components/convert/FormatIcon";
 import { PageBand, container } from "@/components/site/Section";
 import { getSessionUser } from "@/lib/auth/session";
+import { listTemplatesOrNone } from "@/lib/templates";
 import { FORMAT_NAMES, TOOLS, getTool, toolName } from "@/lib/tools";
 import { MAX_UPLOAD_LABEL } from "@/lib/uploadLimits";
 import { cn } from "@/lib/utils";
@@ -26,6 +27,7 @@ export default async function ToolPage({ params }: Props) {
   const tool = getTool((await params).slug);
   if (!tool) notFound();
   const user = await getSessionUser();
+  const templates = user ? await listTemplatesOrNone(user.id) : [];
 
   const reverse = TOOLS.find((t) => t.from === tool.to && t.to === tool.from)!;
   const related = [
@@ -41,7 +43,7 @@ export default async function ToolPage({ params }: Props) {
         intro={`${tool.summary} Free, with no account.`}
       >
         {/* Keyed so a half-finished conversion doesn't follow you to another tool. */}
-        <QuickConvert key={tool.slug} from={tool.from} to={tool.to} signedIn={user !== null} />
+        <QuickConvert key={tool.slug} from={tool.from} to={tool.to} signedIn={user !== null} templates={templates} />
       </PageBand>
 
       <div className={cn(container, "py-9 sm:py-20")}>
