@@ -106,6 +106,17 @@ function getMailer() {
   return cached;
 }
 
+/** False in production when SMTP is missing or broken. Elsewhere emails are logged, so flows still work. */
+export function canSendEmail(): boolean {
+  if (process.env.NODE_ENV !== "production") return true;
+  try {
+    return readSmtpConfig() !== null;
+  } catch (e) {
+    console.error("Email is misconfigured:", e instanceof Error ? e.message : e);
+    return false;
+  }
+}
+
 /**
  * Outside production, a failed send is logged as a stub instead of thrown,
  * so auth flows stay testable locally while SMTP isn't set up correctly

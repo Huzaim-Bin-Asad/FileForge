@@ -36,6 +36,20 @@ export async function sendEmailChangeCode(newEmail: string, code: string): Promi
   });
 }
 
+/** Sent while signing up. No account exists until the code is entered. */
+export async function sendSignupCode(email: string, code: string): Promise<void> {
+  await sendEmail({
+    to: email,
+    subject: `${code} is your FileForge signup code`,
+    html: `
+      <p>Use this code to finish creating your FileForge account:</p>
+      <p style="font-size: 28px; font-weight: 700; letter-spacing: 4px;">${code}</p>
+      <p>This code expires in 15 minutes. If you didn't sign up, you can ignore this email and no account will be created.</p>
+    `,
+    text: `Your FileForge signup code: ${code}\n\nThis code expires in 15 minutes. If you didn't sign up, you can ignore this email and no account will be created.`,
+  });
+}
+
 /** Sent to the *current* address, to confirm a change to an account that has no password. */
 export async function sendConfirmCode(email: string, code: string): Promise<void> {
   await sendEmail({

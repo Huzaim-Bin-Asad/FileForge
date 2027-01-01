@@ -8,6 +8,11 @@ export const signupSchema = z.object({
   password: passwordSchema,
 });
 
+export const verifySignupSchema = z.object({
+  signupId: z.string().uuid("Start the signup again."),
+  code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code we emailed you."),
+});
+
 export const loginSchema = z.object({
   email: emailSchema,
   password: z.string().min(1, "Password is required."),

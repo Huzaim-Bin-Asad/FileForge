@@ -85,6 +85,13 @@
       "when": 1798512285850,
       "tag": "0011_account_protection",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798814505944,
+      "tag": "0012_signup_codes",
+      "breakpoints": true
     }
   ]
 }
