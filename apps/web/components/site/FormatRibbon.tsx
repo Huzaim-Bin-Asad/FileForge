@@ -5,19 +5,14 @@ import { Pause, Play } from "lucide-react";
 import FormatIcon from "@/components/convert/FormatIcon";
 import { IconButton } from "@/components/ui/Button";
 
-/** Real conversions only, ordered so neighbors differ in color. --sheets in globals.css is this length. */
-const SHEETS: [from: string, to: string][] = [
-  ["pdf", "docx"],
-  ["xlsx", "pdf"],
-  ["md", "docx"],
-  ["pdf", "epub"],
-  ["pptx", "pdf"],
-  ["pdf", "xlsx"],
-  ["docx", "md"],
-  ["epub", "pdf"],
-  ["pdf", "html"],
-  ["txt", "pdf"],
-];
+/** Every format once, ordered so neighbors differ in color. --sheets in globals.css is this length. */
+const ORDER = ["pdf", "docx", "xlsx", "md", "pptx", "html", "epub", "txt"];
+
+/**
+ * Each sheet becomes the next format in the order, so a format comes round again
+ * only seven sheets later. The sheet width in globals.css keeps that off screen.
+ */
+const SHEETS = ORDER.map((from, i) => [from, ORDER[(i + 1) % ORDER.length]!] as const);
 
 // Three copies: one passing the line and one either side, so no edge ever shows.
 const TRACK = [...SHEETS, ...SHEETS, ...SHEETS];
@@ -34,7 +29,7 @@ export default function FormatRibbon() {
               <div className="ribbon-track">
                 {TRACK.map((pair, i) => (
                   <span key={i}>
-                    <FormatIcon ext={pair[side]!} className="h-14 sm:h-28" />
+                    <FormatIcon ext={pair[side]!} className="h-14 sm:h-28 lg:h-36" />
                   </span>
                 ))}
               </div>
