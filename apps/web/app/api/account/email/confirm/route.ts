@@ -81,7 +81,7 @@ export async function POST(req: NextRequest) {
   await db.batch([
     db
       .update(users)
-      .set({ email: pending.newEmail, updatedAt: now })
+      .set({ email: pending.newEmail, emailVerifiedAt: now, updatedAt: now })
       .where(eq(users.id, sessionUser.id)),
     // Every pending change, so an older code can't move the account again.
     db

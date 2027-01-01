@@ -90,12 +90,14 @@ export async function GET(req: NextRequest) {
       if (byEmail) {
         stage = "user_link";
         user = await linkGoogleAccount(byEmail, googleUser);
-        // After the response: a slow mail server must not hold up the sign-in.
-        after(() =>
-          sendGoogleLinkedNotice(email).catch((e) =>
-            console.error("sendGoogleLinkedNotice failed", e)
-          )
-        );
+        if (!byEmail.emailVerifiedAt) {
+          // After the response: a slow mail server must not hold up the sign-in.
+          after(() =>
+            sendGoogleLinkedNotice(email).catch((e) =>
+              console.error("sendGoogleLinkedNotice failed", e)
+            )
+          );
+        }
       } else {
         stage = "user_create";
         const [created] = await db
@@ -105,6 +107,7 @@ export async function GET(req: NextRequest) {
             googleId: googleUser.sub,
             name: googleUser.name ?? null,
             passwordHash: null,
+            emailVerifiedAt: new Date(),
           })
           .returning();
         user = created;

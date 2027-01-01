@@ -42,8 +42,8 @@ Set these in Vercel → Project → Settings → Environment Variables (see
 | `APP_URL` | Yes | Your production URL, e.g. `https://fileforge.vercel.app` |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Only if Google sign-in is enabled | See step 4 |
 | `BLOB_READ_WRITE_TOKEN` | Yes (for file storage) | Vercel Blob → create a **private** store and connect it to the project; Vercel injects this. Server-only. Without it, new conversions fall back to Postgres bytea |
-| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` | Recommended | Gmail: `smtp.gmail.com` / `465` / `true`. Without SMTP configured, password-reset links and email-change codes only appear in function logs |
-| `SMTP_USER` / `SMTP_PASSWORD` | Recommended | Gmail address + a Google App Password (requires 2-Step Verification). Server-only |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` | Yes (for email signup) | Gmail: `smtp.gmail.com` / `465` / `true`. Without SMTP configured, signing up with email is refused, and password-reset links and email-change codes only appear in function logs |
+| `SMTP_USER` / `SMTP_PASSWORD` | Yes (for email signup) | Gmail address + a Google App Password (requires 2-Step Verification). Server-only |
 | `EMAIL_FROM` | Recommended | e.g. `FileForge <you@gmail.com>`; defaults to `FileForge <SMTP_USER>`. Gmail only sends as `SMTP_USER` (or a verified alias) |
 
 ## 4. Google OAuth redirect URI
@@ -125,9 +125,11 @@ project:
   - `0011_account_protection` must be in place before the code that uses it
     goes live. Without its tables, two-factor login and every settings action
     that asks for a password or an emailed code fail.
+  - `0012_signup_codes` must also be in place first. Without its column, every
+    login, signup and settings page fails.
 - [ ] All required env vars set for the Production (and Preview, if used) environment
 - [ ] Google OAuth redirect URI updated with the real domain
-- [ ] SMTP credentials set (or accept reset links only reaching logs)
+- [ ] SMTP credentials set (email signup is refused without them)
 - [ ] Vercel Queues enabled on the project (see §7)
 - [ ] Sign up, log in, convert a file, and request a password reset once against the deployed URL
 - [ ] `POST /api/v1/convert` with an API key returns 202, and `GET /api/v1/jobs/:id` reaches "completed"

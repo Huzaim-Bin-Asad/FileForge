@@ -25,6 +25,12 @@ export const users = pgTable("users", {
   /** Null for Google-only accounts. */
   passwordHash: text("password_hash"),
   googleId: text("google_id").unique(),
+  /**
+   * When the account's owner proved they can read this address: by the signup
+   * code, Google, or an email change. Null for accounts made before signup
+   * asked for a code, which may belong to someone else (see lib/auth/linkGoogle.ts).
+   */
+  emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
   name: text("name"),
   /**
    * AES-256-GCM ciphertext of the TOTP secret (see lib/auth/totp.ts),
@@ -51,6 +57,24 @@ export const users = pgTable("users", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Signups waiting for their emailed code. See lib/auth/pendingSignup.ts. */
+export const pendingSignups = pgTable(
+  "pending_signups",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: text("email").notNull(),
+    passwordHash: text("password_hash").notNull(),
+    codeHash: text("code_hash").notNull(),
+    guesses: integer("guesses").notNull().default(0),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("pending_signups_email_idx").on(table.email),
+    index("pending_signups_created_at_idx").on(table.createdAt),
+  ]
+);
 
 export const refreshTokens = pgTable(
   "refresh_tokens",

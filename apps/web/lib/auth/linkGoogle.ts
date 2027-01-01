@@ -11,13 +11,16 @@ import {
   users,
 } from "@/lib/db/schema";
 
+const DELETED = "The account was deleted while Google was being connected.";
+
 /**
  * Connects a Google account to an existing user with the same email.
  *
- * Signup never checks that someone owns the address they type, so this user
- * may have been created by someone else, waiting for the owner to arrive.
- * Google has proven who owns the address, so every way in that was set up
- * before now is removed: password, 2FA, sessions, API keys and pending codes.
+ * If the address was confirmed, the same person owns both and nothing else
+ * changes. Accounts made before signup asked for a code may have been created
+ * by someone else, waiting for the owner to arrive. Google has proven who owns
+ * the address, so on those every way in that was set up before now is removed:
+ * password, 2FA, sessions, API keys and pending codes.
  *
  * One transaction: a half-finished link would leave the other person a way in.
  */
@@ -26,16 +29,27 @@ export async function linkGoogleAccount(
   google: { sub: string; name?: string }
 ): Promise<typeof users.$inferSelect> {
   const now = new Date();
+  const profile = {
+    googleId: google.sub,
+    name: user.name ?? google.name ?? null,
+    updatedAt: now,
+  };
+
+  if (user.emailVerifiedAt) {
+    const [linked] = await db.update(users).set(profile).where(eq(users.id, user.id)).returning();
+    if (!linked) throw new Error(DELETED);
+    return linked;
+  }
+
   const [[linked]] = await db.batch([
     db
       .update(users)
       .set({
-        googleId: google.sub,
-        name: user.name ?? google.name ?? null,
+        ...profile,
+        emailVerifiedAt: now,
         passwordHash: null,
         totpSecretEnc: null,
         totpEnabledAt: null,
-        updatedAt: now,
       })
       .where(eq(users.id, user.id))
       .returning(),
@@ -58,6 +72,6 @@ export async function linkGoogleAccount(
       .set({ usedAt: now })
       .where(and(eq(confirmCodes.userId, user.id), isNull(confirmCodes.usedAt))),
   ]);
-  if (!linked) throw new Error("The account was deleted while Google was being connected.");
+  if (!linked) throw new Error(DELETED);
   return linked;
 }

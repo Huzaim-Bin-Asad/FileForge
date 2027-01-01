@@ -4,11 +4,14 @@ import { db } from "@/lib/db/client";
 import { users } from "@/lib/db/schema";
 import { signupSchema } from "@/lib/auth/validation";
 import { hashPassword } from "@/lib/auth/password";
-import { createSession } from "@/lib/auth/session";
+import { sendSignupCode } from "@/lib/auth/email";
+import { cancelSignup, startSignup } from "@/lib/auth/pendingSignup";
+import { canSendEmail } from "@/lib/email";
 import { checkRateLimit } from "@/lib/rateLimit";
 
 export const runtime = "nodejs";
 
+/** Step 1: emails a code. ./verify creates the account once it is typed back in. */
 export async function POST(req: NextRequest) {
   const rate = await checkRateLimit(req, "signup", { limit: 5, windowSeconds: 60 });
   if (!rate.success) {
@@ -33,10 +36,29 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Without this the code would only reach the server log, and the person would wait for nothing.
+  if (!canSendEmail()) {
+    return NextResponse.json(
+      { error: "Signing up with email isn't available right now. Use Google instead." },
+      { status: 503 }
+    );
+  }
+
   const passwordHash = await hashPassword(password);
-  const [user] = await db.insert(users).values({ email, passwordHash }).returning();
+  const signup = await startSignup(email, passwordHash);
+  if (!signup) {
+    return NextResponse.json(
+      { error: "We've sent several codes to this address already. Try again in an hour." },
+      { status: 429, headers: { "Retry-After": "3600" } }
+    );
+  }
 
-  await createSession({ id: user.id, email: user.email });
-
-  return NextResponse.json({ user: { id: user.id, email: user.email } }, { status: 201 });
+  try {
+    await sendSignupCode(email, signup.code);
+  } catch (e) {
+    console.error("sendSignupCode failed", e);
+    await cancelSignup(signup.id);
+    return NextResponse.json({ error: "Couldn't send the code. Try again." }, { status: 502 });
+  }
+  return NextResponse.json({ signupId: signup.id });
 }
