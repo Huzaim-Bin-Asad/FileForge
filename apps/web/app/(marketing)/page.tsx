@@ -56,7 +56,6 @@ export default async function Home({
 
       <Section
         id="proof"
-        tone="white"
         title="See what you’ll get before you convert"
         intro="Pick a format on each side to see a sample go from one to the other. Drag the line to compare."
       >

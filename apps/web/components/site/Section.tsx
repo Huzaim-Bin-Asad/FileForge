@@ -3,7 +3,6 @@ import { cn } from "@/lib/utils";
 
 const TONES = {
   paper: "bg-surface",
-  white: "bg-surface-elevated",
   ink: "on-ink",
 };
 
@@ -28,7 +27,12 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className={TONES[tone]}>
+    <section
+      id={id}
+      aria-labelledby={`${id}-title`}
+      // Two paper bands in a row get a line between them.
+      className={cn(TONES[tone], tone === "paper" && "border-line [.bg-surface+&]:border-t")}
+    >
       <div
         className={cn(
           container,
