@@ -5,6 +5,7 @@ import {
   HeadingLevel,
   Packer,
   Paragraph,
+  ShadingType,
   Table,
   TableCell,
   TableRow,
@@ -17,6 +18,18 @@ import { type Block, type Run, type Section, plainText } from "./document";
 import { buildEpubBuffer, type EpubChapter } from "./epub";
 import { ConversionError } from "./errors";
 import { escapeHtml } from "./html";
+import { writePdf } from "./pdfWriter";
+import {
+  DEFAULT_STYLE,
+  FONTS,
+  HEADING_SCALE,
+  LINE_HEIGHT,
+  MARGIN_POINTS,
+  PAGE_POINTS,
+  bare,
+  styleToCss,
+  type OutputStyle,
+} from "./style";
 
 const bullet = (block: Extract<Block, { type: "item" }>, mark = "-") => (block.ordered ? `${block.index}.` : mark);
 
@@ -158,7 +171,9 @@ function blocksToHtml(blocks: Block[]): string {
   return html;
 }
 
-function writeHtml(sections: Section[], name: string): Buffer {
+const PLAIN_CSS = "table { border-collapse: collapse } td, th { border: 1px solid #999; padding: 4px 8px; text-align: left }";
+
+function writeHtml(sections: Section[], name: string, style?: OutputStyle): Buffer {
   return Buffer.from(
     `<!doctype html>
 <html>
@@ -166,7 +181,7 @@ function writeHtml(sections: Section[], name: string): Buffer {
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>${escapeHtml(name)}</title>
-<style>table { border-collapse: collapse } td, th { border: 1px solid #999; padding: 4px 8px; text-align: left }</style>
+<style>${style ? styleToCss(style, "html") : PLAIN_CSS}</style>
 </head>
 <body>
 ${blocksToHtml(flow(sections))}</body>
@@ -189,11 +204,12 @@ function toChapters(blocks: Block[], name: string): Section[] {
   return chapters;
 }
 
-function writeEpub(sections: Section[], name: string): Promise<Buffer> {
+function writeEpub(sections: Section[], name: string, style?: OutputStyle): Promise<Buffer> {
   const chapters = sections.length === 1 && !sections[0]!.title ? toChapters(sections[0]!.blocks, name) : sections;
   return buildEpubBuffer(
     chapters.map(({ title, blocks }, i): EpubChapter => ({ title: title || `Chapter ${i + 1}`, body: blocksToHtml(blocks) })),
-    name
+    name,
+    style && styleToCss(style, "epub")
   );
 }
 
@@ -212,10 +228,10 @@ const HEADINGS = [
 const PAGE_TWIPS = 9026;
 
 /** Shares the page between columns by how much they hold. Not every viewer works this out itself. */
-function columnWidths(rows: string[][]): number[] {
+function columnWidths(rows: string[][], page: number): number[] {
   const weights = rows[0]!.map((_, c) => rows.reduce((max, row) => Math.max(max, Math.min(row[c]!.length, 40)), 6));
   const total = weights.reduce((sum, w) => sum + w, 0);
-  return weights.map((w) => Math.floor((w / total) * PAGE_TWIPS));
+  return weights.map((w) => Math.floor((w / total) * page));
 }
 
 function wordRuns(runs: Run[], font?: string) {
@@ -228,8 +244,50 @@ function wordRuns(runs: Run[], font?: string) {
   }).flat();
 }
 
-function writeDocx(sections: Section[], name: string): Promise<Buffer> {
-  const border = { style: BorderStyle.SINGLE, size: 4, color: "999999" };
+/** Document-wide fonts, colors and page setup. Sizes are in half points, lengths in twentieths of a point. */
+function wordSetup(style: OutputStyle) {
+  const font = FONTS[style.font].family;
+  const [width, height] = PAGE_POINTS[style.pageSize].map((points) => points * 20) as [number, number];
+  const margin = MARGIN_POINTS[style.margins] * 20;
+  const body = { font, size: style.fontSize * 2, color: bare(style.textColor) };
+  const heading = (level: number) => ({
+    run: { font, bold: true, color: bare(style.headingColor), size: Math.round(style.fontSize * HEADING_SCALE[level - 1]! * 2) },
+    paragraph: { spacing: { before: 240, after: 100 } },
+  });
+  return {
+    textWidth: width - margin * 2,
+    page: { size: { width, height }, margin: { top: margin, bottom: margin, left: margin, right: margin } },
+    styles: {
+      // Repeats the document defaults, which some viewers ignore.
+      paragraphStyles: [{ id: "Normal", name: "Normal", quickFormat: true, run: body }],
+      default: {
+        document: {
+          run: body,
+          // 240 is single spacing, which is already about 1.15 times the text size.
+          paragraph: { spacing: { line: Math.round((LINE_HEIGHT[style.spacing] / 1.15) * 240) } },
+        },
+        heading1: heading(1),
+        heading2: heading(2),
+        heading3: heading(3),
+        heading4: heading(4),
+        heading5: heading(5),
+        heading6: heading(6),
+      },
+    },
+  };
+}
+
+function writeDocx(sections: Section[], name: string, style?: OutputStyle): Promise<Buffer> {
+  const setup = style && wordSetup(style);
+  const textWidth = setup?.textWidth ?? PAGE_TWIPS;
+  const border = { style: BorderStyle.SINGLE, size: 4, color: style ? bare(style.borderColor) : "999999" };
+  const none = { style: BorderStyle.NONE, size: 0, color: "auto" };
+  const rowLine = style?.borders === "none" ? none : border;
+  const side = style && style.borders !== "all" ? none : border;
+  const cellLook = (isHeader: boolean, band: boolean) => {
+    const fill = !style ? null : isHeader ? style.headerFill : band && style.banded ? style.bandFill : null;
+    return fill ? { shading: { type: ShadingType.CLEAR, color: "auto", fill: bare(fill) } } : {};
+  };
   const children = sections.flatMap(({ title, blocks }, s) => {
     const titled = title
       ? [new Paragraph({ heading: HEADINGS[0], pageBreakBefore: s > 0, children: [new TextRun(title)] })]
@@ -250,12 +308,12 @@ function writeDocx(sections: Section[], name: string): Promise<Buffer> {
                 : new Paragraph({ bullet: { level: Math.min(block.depth, 8) }, children: wordRuns(block.runs) }),
             ];
           case "table": {
-            const widths = columnWidths(block.rows);
+            const widths = columnWidths(block.rows, textWidth);
             return [
               new Table({
-                width: { size: PAGE_TWIPS, type: WidthType.DXA },
+                width: { size: textWidth, type: WidthType.DXA },
                 columnWidths: widths,
-                borders: { top: border, bottom: border, left: border, right: border, insideHorizontal: border, insideVertical: border },
+                borders: { top: rowLine, bottom: rowLine, left: side, right: side, insideHorizontal: rowLine, insideVertical: side },
                 rows: block.rows.map(
                   (row, r) =>
                     new TableRow({
@@ -263,10 +321,12 @@ function writeDocx(sections: Section[], name: string): Promise<Buffer> {
                       children: row.map(
                         (cell, c) =>
                           new TableCell({
+                            ...cellLook(block.header && r === 0, (r - (block.header ? 1 : 0)) % 2 === 1),
+                            ...(style && { margins: { top: 50, bottom: 50, left: 100, right: 100 } }),
                             width: { size: widths[c]!, type: WidthType.DXA },
                             children: cell
                               .split("\n")
-                              .map((line) => new Paragraph({ children: [new TextRun({ text: line, bold: block.header && r === 0 })] })),
+                              .map((line) => new Paragraph({ children: [new TextRun({ text: line, bold: block.header && r === 0, color: style && block.header && r === 0 ? bare(style.headerText) : undefined })] })),
                           })
                       ),
                     })
@@ -282,7 +342,7 @@ function writeDocx(sections: Section[], name: string): Promise<Buffer> {
       }),
     ];
   });
-  return Packer.toBuffer(new Document({ title: name, sections: [{ children }] }));
+  return Packer.toBuffer(new Document({ title: name, styles: setup?.styles, sections: [{ properties: setup && { page: setup.page }, children }] }));
 }
 
 /* ---------- Excel ---------- */
@@ -308,40 +368,93 @@ function sheetNamer() {
   };
 }
 
+type RowKind = "header" | "row" | "band" | "heading" | "text";
+
+/** Cells that look alike share one style object, which keeps big sheets small in memory. */
+function cellStyles(style: OutputStyle) {
+  const made = new Map<string, Partial<ExcelJS.Style>>();
+  const argb = (hex: string) => ({ argb: `FF${bare(hex)}` });
+  const line = { style: "thin" as const, color: argb(style.borderColor) };
+  return (kind: RowKind, wrapText: boolean, numFmt?: string) => {
+    const key = `${kind}|${wrapText}|${numFmt ?? ""}`;
+    let look = made.get(key);
+    if (!look) {
+      const inTable = kind === "header" || kind === "row" || kind === "band";
+      const fill = kind === "header" ? style.headerFill : kind === "band" && style.banded ? style.bandFill : null;
+      look = {
+        font: {
+          name: FONTS[style.font].family,
+          size: kind === "heading" ? Math.round(style.fontSize * 1.3) : style.fontSize,
+          bold: kind === "header" || kind === "heading",
+          color: argb(kind === "header" ? style.headerText : kind === "heading" ? style.headingColor : style.textColor),
+        },
+        ...(fill && { fill: { type: "pattern" as const, pattern: "solid" as const, fgColor: argb(fill) } }),
+        ...(inTable && style.borders === "all" && { border: { top: line, bottom: line, left: line, right: line } }),
+        ...(inTable && style.borders === "rows" && { border: { bottom: line } }),
+        ...(inTable && { alignment: { vertical: "top" as const, wrapText } }),
+        ...(numFmt && { numFmt }),
+      };
+      made.set(key, look);
+    }
+    return look;
+  };
+}
+
 /** Everything in reading order: table cells in columns, and other text one line to a row. */
-async function writeXlsx(sections: Section[]): Promise<Buffer> {
+async function writeXlsx(sections: Section[], _name?: string, style?: OutputStyle): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
   const nameSheet = sheetNamer();
+  const look = style && cellStyles(style);
 
   for (const { title, blocks } of sections) {
     const sheet = workbook.addWorksheet(nameSheet(title ?? "Sheet1"));
     const widths: number[] = [];
-    const addRow = (cells: string[], bold = false) => {
+    const addRow = (cells: string[], bold = false, kind: RowKind = "text") => {
       if (sheet.rowCount >= MAX_SHEET_ROWS) throw new ConversionError("This file has more rows than an Excel sheet can hold.", 422);
       const row = sheet.addRow(cells.map((cell) => (isNumber(cell) ? Number(cell) : cell.slice(0, MAX_CELL_TEXT))));
+      const wrap = cells.length > 1 && cells.some((cell) => cell.includes("\n"));
       // Shows 1.50 as it was written, not as 1.5.
-      cells.forEach((cell, c) => {
-        if (isNumber(cell) && cell.includes(".")) row.getCell(c + 1).numFmt = `0.${"0".repeat(cell.split(".")[1]!.length)}`;
-      });
-      if (bold) row.font = { bold: true };
+      const numFmt = (cell: string) => (isNumber(cell) && cell.includes(".") ? `0.${"0".repeat(cell.split(".")[1]!.length)}` : undefined);
+      if (look) cells.forEach((cell, c) => (row.getCell(c + 1).style = look(kind, wrap, numFmt(cell))));
+      else {
+        cells.forEach((cell, c) => {
+          const format = numFmt(cell);
+          if (format) row.getCell(c + 1).numFmt = format;
+        });
+        if (bold) row.font = { bold: true };
+      }
       if (cells.length > 1) {
         cells.forEach((cell, c) => (widths[c] = Math.max(widths[c] ?? 0, ...cell.split("\n").map((l) => l.length))));
-        if (cells.some((cell) => cell.includes("\n"))) row.alignment = { wrapText: true, vertical: "top" };
+        if (wrap && !look) row.alignment = { wrapText: true, vertical: "top" };
       }
       // Excel caps what one cell can hold, so the rest goes in the row below.
-      if (cells.some((cell) => cell.length > MAX_CELL_TEXT)) addRow(cells.map((cell) => cell.slice(MAX_CELL_TEXT)), bold);
+      if (cells.some((cell) => cell.length > MAX_CELL_TEXT)) addRow(cells.map((cell) => cell.slice(MAX_CELL_TEXT)), bold, kind);
     };
 
     // A sheet name is cut at 31 characters; write a longer title out in full.
-    if (title && title.length > 31) addRow([title], true);
+    if (title && title.length > 31) addRow([title], true, "heading");
+    let tables = 0;
     for (const block of blocks) {
-      if (block.type === "table") block.rows.forEach((row, r) => addRow(row, block.header && r === 0));
-      else {
+      if (block.type === "table") {
+        const headerRow = sheet.rowCount + 1;
+        block.rows.forEach((row, r) => {
+          const isHeader = block.header && r === 0;
+          addRow(row, isHeader, isHeader ? "header" : (r - (block.header ? 1 : 0)) % 2 === 1 ? "band" : "row");
+        });
+        // A sheet can freeze and filter only one table, so it is the first.
+        if (style && block.header && tables++ === 0) {
+          // Further down, freezing would pin everything above it and leave little room to scroll.
+          if (style.freezeHeader && headerRow <= 5) sheet.views = [{ state: "frozen", ySplit: headerRow }];
+          if (style.filters && block.rows.length > 1) {
+            sheet.autoFilter = { from: { row: headerRow, column: 1 }, to: { row: sheet.rowCount, column: block.rows[0]!.length } };
+          }
+        }
+      } else {
         const lead = block.type === "item" ? `${"  ".repeat(block.depth)}${bullet(block, "•")} ` : "";
-        for (const line of (lead + plainText(block.runs)).split("\n")) if (line.trim()) addRow([line], block.type === "heading");
+        for (const line of (lead + plainText(block.runs)).split("\n")) if (line.trim()) addRow([line], block.type === "heading", block.type === "heading" ? "heading" : "text");
       }
     }
-    widths.forEach((width, c) => (sheet.getColumn(c + 1).width = Math.min(Math.max(width + 2, 9), 60)));
+    widths.forEach((width, c) => (sheet.getColumn(c + 1).width = Math.min(Math.max((width + (style?.filters ? 4 : 2)) * ((style?.fontSize ?? 11) / 11), 9), 60)));
   }
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }
@@ -382,15 +495,30 @@ function splitRuns(runs: Run[]): Run[][] {
   return pieces.filter((piece) => plainText(piece).trim());
 }
 
-async function writePptx(sections: Section[], name: string): Promise<Buffer> {
+async function writePptx(sections: Section[], name: string, style?: OutputStyle): Promise<Buffer> {
   const pptx = new PptxGenJS();
   pptx.title = name;
+  const fontFace = style && FONTS[style.font].family;
+  if (fontFace) pptx.theme = { headFontFace: fontFace, bodyFontFace: fontFace };
+  const titleLook = style ? { fontFace, color: bare(style.headingColor) } : {};
+  const textLook = style ? { fontFace, color: bare(style.textColor) } : {};
+  /** pptxgenjs draws a cell's borders clockwise from the top. */
+  const tableLine = { type: "solid" as const, pt: 0.75, color: style ? bare(style.borderColor) : "999999" };
+  const noLine = { type: "none" as const };
+  const tableBorder: PptxGenJS.TableProps["border"] =
+    !style || style.borders === "all" ? tableLine : style.borders === "rows" ? [noLine, noLine, tableLine, noLine] : noLine;
+  const cellLook = (isHeader: boolean, band: boolean): PptxGenJS.TableCellProps => {
+    if (!style) return {};
+    if (isHeader) return { fontFace, bold: true, color: bare(style.headerText), fill: { color: bare(style.headerFill) } };
+    return { ...textLook, ...(band && style.banded && { fill: { color: bare(style.bandFill) } }) };
+  };
   pptx.defineSlideMaster({
     title: "Text",
+    ...(style && { background: { color: bare(style.background) } }),
     objects: [
       {
         placeholder: {
-          options: { name: "title", type: "title", x: SLIDE.left, y: 0.35, w: SLIDE.width, h: 0.8, fontSize: 26, bold: true, align: "left", valign: "middle", margin: 0 },
+          options: { name: "title", type: "title", x: SLIDE.left, y: 0.35, w: SLIDE.width, h: 0.8, fontSize: 26, bold: true, align: "left", valign: "middle", margin: 0, ...titleLook },
           text: "",
         },
       },
@@ -408,7 +536,7 @@ async function writePptx(sections: Section[], name: string): Promise<Buffer> {
     const endText = () => {
       if (text.length) {
         slide!.addText(text, {
-          x: SLIDE.left, y: textTop, w: SLIDE.width, h: y - textTop, fontSize: 14, align: "left", valign: "top", margin: 0,
+          x: SLIDE.left, y: textTop, w: SLIDE.width, h: y - textTop, fontSize: 14, align: "left", valign: "top", margin: 0, ...textLook,
         });
       }
       text = [];
@@ -423,7 +551,7 @@ async function writePptx(sections: Section[], name: string): Promise<Buffer> {
       y = textTop = title ? SLIDE.top : 0.4;
       if (title) {
         const long = visualLength(title);
-        slide.addText(title, { placeholder: "title", fontSize: long > 100 ? 12 : long > 45 ? 18 : 26 });
+        slide.addText(title, { placeholder: "title", fontSize: long > 100 ? 12 : long > 45 ? 18 : 26, ...titleLook });
       }
     };
     const room = (height: number) => {
@@ -437,6 +565,7 @@ async function writePptx(sections: Section[], name: string): Promise<Buffer> {
           text.push({
             text: run.text,
             options: {
+              ...textLook,
               ...options,
               bold: run.bold,
               italic: run.italic,
@@ -471,10 +600,14 @@ async function writePptx(sections: Section[], name: string): Promise<Buffer> {
         const endTable = () => {
           if (!rows.length) return;
           slide!.addTable(
-            rows.map((row) => row.map((cell) => ({ text: cell }))),
+            rows.map((row, i) => {
+              const r = done + i;
+              const isHeader = block.header && r === 0;
+              return row.map((cell) => ({ text: cell, options: cellLook(isHeader, (r - (block.header ? 1 : 0)) % 2 === 1) }));
+            }),
             {
               x: SLIDE.left, y: textTop, w: SLIDE.width, fontSize: 12, valign: "middle", margin: [0.04, 0.08, 0.04, 0.08],
-              border: { type: "solid", pt: 0.75, color: "999999" }, rowH: heights.slice(done, done + rows.length),
+              border: tableBorder, rowH: heights.slice(done, done + rows.length),
             }
           );
           done += rows.length;
@@ -500,8 +633,11 @@ async function writePptx(sections: Section[], name: string): Promise<Buffer> {
   return (await pptx.write({ outputType: "nodebuffer", compression: true })) as Buffer;
 }
 
-/** `name` is the original filename without its extension, for formats that carry a title. */
-export const WRITERS: Record<string, (sections: Section[], name: string) => Buffer | Promise<Buffer>> = {
+/**
+ * `name` is the original filename without its extension, for formats that carry
+ * a title. Without a `style` the output is plain; text and Markdown have none to apply.
+ */
+export const WRITERS: Record<string, (sections: Section[], name: string, style?: OutputStyle) => Buffer | Promise<Buffer>> = {
   txt: writeTxt,
   md: writeMd,
   html: writeHtml,
@@ -509,4 +645,5 @@ export const WRITERS: Record<string, (sections: Section[], name: string) => Buff
   docx: writeDocx,
   xlsx: writeXlsx,
   pptx: writePptx,
+  pdf: (sections, name, style = DEFAULT_STYLE) => writePdf(sections, name, style),
 };

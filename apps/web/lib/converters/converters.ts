@@ -1,12 +1,14 @@
 import { extractPdfText, renderLinesToPdf, textToPdfBuffer } from "./pdf";
 import { parseMarkdown, markdownBlocksToRenderLines, plainTextToMarkdown } from "./markdown";
-import { escapeHtml, htmlToPlainText } from "./html";         
+import { escapeHtml, htmlToPlainText } from "./html";
 import { extractDocxAsMarkdown, markdownToDocxBuffer } from "./word";
 import { xlsxToPdfBuffer, pdfToXlsxBuffer } from "./excel";
 import { pdfToPptxBuffer, pptxToPdfBuffer } from "./powerpoint";
 import { type Section, assertHasContent, plainText } from "./document";
 import { ConversionError } from "./errors";
+import { readPdf } from "./pdfReader";
 import { READERS } from "./readers";
+import type { OutputStyle } from "./style";
 import { WRITERS } from "./writers";
 import { epubToPdfBuffer, pdfToEpubBuffer } from "./epub";
 import type { ConversionResult } from "./types";
@@ -138,26 +140,40 @@ export async function pdfToEpub(buffer: Buffer, filename: string): Promise<Conve
  * take far more memory to build than to read, and running out would take down
  * other people's conversions too.
  */
-const MAX_PARTS: Partial<Record<string, number>> = { docx: 50_000, xlsx: 250_000, pptx: 50_000 };
+const MAX_PARTS: Partial<Record<string, number>> = { docx: 50_000, xlsx: 250_000, pptx: 50_000, pdf: 250_000 };
+const PART_NAMES: Partial<Record<string, string>> = { docx: "Word", xlsx: "Excel", pptx: "PowerPoint", pdf: "PDF" };
 
 function assertFits(sections: Section[], to: string): void {
   const parts = sections
     .flatMap((s) => s.blocks)
     .reduce((n, b) => n + (b.type === "table" ? b.rows.length * b.rows[0]!.length : plainText(b.runs).split("\n").length), 0);
   if (parts <= (MAX_PARTS[to] ?? Infinity)) return;
-  throw new ConversionError(`This file is too long to convert to ${to === "docx" ? "Word" : to === "xlsx" ? "Excel" : "PowerPoint"}. Split it into smaller files first.`, 422);
+  throw new ConversionError(`This file is too long to convert to ${PART_NAMES[to]}. Split it into smaller files first.`, 422);
 }
 
-/** Any pair that doesn't involve PDF, which has the converters above because it needs layout. */
+/** Most files don't mark their header row, so a style can say to treat the first one as it. */
+function markHeaders(sections: Section[]): Section[] {
+  return sections.map((section) => ({
+    ...section,
+    blocks: section.blocks.map((b) => (b.type === "table" && !b.header && b.rows.length > 1 ? { ...b, header: true } : b)),
+  }));
+}
+
+/**
+ * Any pair that doesn't involve PDF, and every pair when there is a style to
+ * apply. Plain conversions to and from PDF use the converters above.
+ */
 export async function convertDocument(
   buffer: Buffer,
   filename: string,
   from: string,
-  to: string
+  to: string,
+  style?: OutputStyle
 ): Promise<ConversionResult> {
   let sections;
   try {
-    sections = await READERS[from]!(buffer);
+    sections = await (from === "pdf" ? readPdf(buffer, to) : READERS[from]!(buffer));
+    if (style?.firstRowHeader) sections = markHeaders(sections);
   } catch (err) {
     if (err instanceof ConversionError) throw err;
     console.error(`Reading a .${from} file failed`, err);
@@ -169,5 +185,5 @@ export async function convertDocument(
   assertHasContent(sections);
   assertFits(sections, to);
   const name = filename.replace(/\.[^.]+$/, "") || "Converted document";
-  return toResult(await WRITERS[to]!(sections, name), filename, to as keyof typeof MIME_TYPES);
+  return toResult(await WRITERS[to]!(sections, name, style), filename, to as keyof typeof MIME_TYPES);
 }

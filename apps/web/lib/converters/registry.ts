@@ -1,5 +1,6 @@
 import { CONVERSION_PAIRS, normalizeExtension } from "./catalog";
 import { ConversionError } from "./errors";
+import { fitStyle, isStyledFormat, type OutputStyle } from "./style";
 import type { ConversionResult, ConvertedFile } from "./types";
 import {
   txtToPdf,
@@ -119,10 +120,17 @@ export function resolveConversionHandler(
 export async function convertFile(
   conversionType: string,
   buffer: Buffer,
-  filename: string
+  filename: string,
+  /** Ignored for text and Markdown, which have no styling. */
+  style?: OutputStyle | null
 ): Promise<ConvertedFile> {
   const { handler, sourceFormat } = resolveConversionHandler(conversionType, filename);
-  const result = await handler(buffer, filename);
+  const from = normalizeExtension(sourceFormat);
+  const to = CONVERSION_PAIRS.find((pair) => pair.type === conversionType)?.extensions.find((ext) => ext !== from);
+  const result =
+    style && isStyledFormat(to)
+      ? await convertDocument(buffer, filename, from, to, fitStyle(style, to))
+      : await handler(buffer, filename);
 
   return {
     ...result,
