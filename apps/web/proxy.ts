@@ -17,6 +17,8 @@ export const config = {
     "/tools/:path*",
     "/docs",
     "/file-handling",
+    "/privacy",
+    "/cookies",
     "/dashboard/:path*",
     "/history/:path*",
     "/collections/:path*",
@@ -32,7 +34,7 @@ export const config = {
 };
 
 /** Pages anyone can open. They are matched only so a signed-in visitor stays signed in. */
-const PUBLIC_PATH = /^\/($|tools(\/|$)|docs$|file-handling$)/;
+const PUBLIC_PATH = /^\/($|tools(\/|$)|(docs|file-handling|privacy|cookies)$)/;
 
 const cookieOptions = {
   httpOnly: true,

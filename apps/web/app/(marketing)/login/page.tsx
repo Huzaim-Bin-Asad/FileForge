@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { AccountFolder } from "@/components/auth/AuthAside";
 import AuthShell from "@/components/auth/AuthShell";
 import LoginForm from "@/components/auth/LoginForm";
 import { isInternalPath } from "@/lib/internalPath";
@@ -34,6 +35,7 @@ export default async function LoginPage({
           ? "Two-factor authentication is on for this account."
           : "Get back to your saved files and collections."
       }
+      aside={<AccountFolder />}
     >
       <LoginForm next={next} error={error} challenge={challenge} />
     </AuthShell>

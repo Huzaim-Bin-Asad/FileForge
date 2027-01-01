@@ -1,32 +1,38 @@
 import Link from "next/link";
 import Logo from "@/components/layout/Logo";
-import { TOOLS, toolName, type Tool } from "@/lib/tools";
-
-const toolLink = (t: Tool) => ({ label: toolName(t), href: `/tools/${t.slug}` });
+import { TOOLS } from "@/lib/tools";
 
 export default function Footer({ signedIn }: { signedIn: boolean }) {
   const columns = [
-    { title: "From PDF", links: TOOLS.filter((t) => t.from === "pdf").map(toolLink) },
-    { title: "To PDF", links: TOOLS.filter((t) => t.to === "pdf").map(toolLink) },
     {
       title: "FileForge",
       links: [
         { label: "All conversions", href: "/tools" },
-        { label: "What happens to your files", href: "/file-handling" },
         { label: "API documentation", href: "/docs" },
-        ...(signedIn
-          ? [{ label: "Dashboard", href: "/dashboard" }]
-          : [
-              { label: "Log in", href: "/login" },
-              { label: "Create account", href: "/signup" },
-            ]),
       ],
+    },
+    {
+      title: "Privacy",
+      links: [
+        { label: "What happens to your files", href: "/file-handling" },
+        { label: "Privacy policy", href: "/privacy" },
+        { label: "Cookie policy", href: "/cookies" },
+      ],
+    },
+    {
+      title: "Account",
+      links: signedIn
+        ? [{ label: "Dashboard", href: "/dashboard" }]
+        : [
+            { label: "Log in", href: "/login" },
+            { label: "Create account", href: "/signup" },
+          ],
     },
   ];
 
   return (
     <footer className="on-ink mt-auto border-t border-line">
-      <div className="mx-auto grid max-w-7xl grid-cols-2 gap-x-6 gap-y-7 px-4 py-9 sm:gap-y-10 sm:px-8 sm:py-14 md:grid-cols-[1.4fr_1fr_1fr_1.3fr]">
+      <div className="mx-auto grid max-w-7xl grid-cols-[auto_auto] gap-x-6 gap-y-7 px-4 py-9 sm:gap-y-10 sm:px-8 sm:py-14 md:grid-cols-[1fr_auto_auto_auto] md:gap-x-10 lg:gap-x-20">
         <div className="col-span-2 md:col-span-1">
           <Logo />
           <p className="mt-3 max-w-80 sm:mt-4 sm:max-w-60 text-[15px] text-ink-muted">
