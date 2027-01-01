@@ -23,9 +23,10 @@ export default function FileHandlingPage() {
         <h2>Without an account</h2>
         <NothingKept />
         <p>
-          Your file is uploaded to our server, converted in memory and sent straight back. Neither
-          the original nor the result is saved. Once you leave the page, the only copy of the
-          result is the one you downloaded.
+          Your file is uploaded to our server, read in memory for the preview, and uploaded again
+          with your changes when you download. We don’t save any of it. While you edit, your own
+          browser holds the file and your changes, and clears them when you download. If you never
+          do, they are cleared the next time you use the converter after a day.
         </p>
       </section>
 

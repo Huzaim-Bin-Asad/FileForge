@@ -5,32 +5,18 @@ import { usePathname, useRouter } from "next/navigation";
 import { SlidersHorizontal } from "lucide-react";
 import StyleEditor from "@/components/templates/StyleEditor";
 import StyleThumb from "@/components/templates/StyleThumb";
+import { styleTiles, templateChoice } from "@/components/templates/styleTiles";
 import type { StyleChoice } from "@/components/templates/useStyleChoice";
 import Button, { ButtonLink } from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import { sendJson } from "@/lib/apiError";
-import { DEFAULT_STYLE, STYLE_PRESETS, fitStyle, getPresetStyle, isStyledFormat, type OutputStyle, type StyledFormat } from "@/lib/converters/style";
+import { DEFAULT_STYLE, fitStyle, isStyledFormat, type OutputStyle, type StyledFormat } from "@/lib/converters/style";
 import type { Template } from "@/lib/templates";
 import { toast } from "@/lib/toast";
 import { FORMAT_NAMES } from "@/lib/tools";
 import { cn } from "@/lib/utils";
 
 const MAX_SHOWN = 6;
-
-interface Tile {
-  key: string;
-  name: string;
-  style: OutputStyle | null;
-  choice: StyleChoice;
-}
-
-const keyOf = (choice: StyleChoice) =>
-  choice.kind === "plain" ? "plain" : choice.kind === "preset" ? `preset-${choice.key}` : `custom-${choice.id ?? "unsaved"}`;
-
-const fromTemplate = (t: Template): Tile => {
-  const choice: StyleChoice = { kind: "custom", id: t.id, name: t.name, format: t.format, style: t.style };
-  return { key: keyOf(choice), name: t.name, style: t.style, choice };
-};
 
 /** How the converted file should look: plain, ready-made, or the person's own. */
 export default function StylePicker({
@@ -40,6 +26,8 @@ export default function StylePicker({
   templates,
   signedIn,
   disabled,
+  returnTo,
+  beforeLeaving,
 }: {
   /** The output's extension. */
   format: string;
@@ -48,6 +36,9 @@ export default function StylePicker({
   templates: Template[];
   signedIn: boolean;
   disabled?: boolean;
+  /** Where logging in leads back to, when the file will still be there. */
+  returnTo?: string;
+  beforeLeaving?: () => void;
 }) {
   const name = useId();
   const router = useRouter();
@@ -59,24 +50,8 @@ export default function StylePicker({
     return <p className="text-sm text-ink-muted">{FORMAT_NAMES[format]} files hold plain text, so there’s no style to choose.</p>;
   }
 
-  const current = keyOf(choice);
-  const mine = templates.filter((t) => t.format === format).map(fromTemplate);
-  // Just customized, or just saved and not in the server's list yet.
-  if (choice.kind === "custom" && !mine.some((tile) => tile.key === current)) {
-    mine.unshift({ key: current, name: choice.name ?? "Customized", style: choice.style, choice });
-  }
-  const shown = showAll ? mine : mine.filter((tile, i) => i < MAX_SHOWN || tile.key === current);
-  const tiles: Tile[] = [
-    { key: "plain", name: "Plain", style: null, choice: { kind: "plain" } },
-    ...STYLE_PRESETS.map((p): Tile => ({
-      key: `preset-${p.key}`,
-      name: p.name,
-      style: getPresetStyle(p.key, format),
-      choice: { kind: "preset", key: p.key },
-    })),
-    ...shown,
-  ];
-  const selected = tiles.find((tile) => tile.key === current) ?? tiles[0]!;
+  const { ready, mine, selected } = styleTiles(format, choice, templates);
+  const shown = showAll ? mine : mine.filter((tile, i) => i < MAX_SHOWN || tile.key === selected.key);
 
   async function apply({ name: typed, style }: { name: string; style: OutputStyle }, target: StyledFormat) {
     if (!typed) {
@@ -85,7 +60,7 @@ export default function StylePicker({
       return;
     }
     const { template } = await sendJson<{ template: Template }>("/api/templates", "POST", { name: typed, format: target, style });
-    onChange(fromTemplate(template).choice);
+    onChange(templateChoice(template));
     setDialog(null);
     toast.success(`Saved ${typed} to your templates`);
     router.refresh();
@@ -96,7 +71,7 @@ export default function StylePicker({
       <fieldset disabled={disabled}>
         <legend className="mb-2.5 text-sm font-medium text-ink">Style</legend>
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(6.75rem,1fr))]">
-          {tiles.map((tile) => {
+          {[...ready, ...shown].map((tile) => {
             const active = tile.key === selected.key;
             return (
               <label
@@ -143,11 +118,15 @@ export default function StylePicker({
         description="Change fonts, colors and tables, and save them as templates. The ready-made styles work without an account."
         size="sm"
       >
-        <p className="text-sm text-ink-muted">You’ll need to choose your file again after logging in.</p>
+        <p className="text-sm text-ink-muted">
+          {returnTo ? "Your changes will be here when you’re back." : "You’ll need to choose your file again after logging in."}
+        </p>
         <div className="mt-5 grid gap-2">
           {/* A signed-in visit to "/" lands on the dashboard, so go where the converter is. */}
-          <ButtonLink href={`/login?next=${encodeURIComponent(pathname === "/" ? "/convert" : pathname)}`}>Log in</ButtonLink>
-          <ButtonLink href="/signup" variant="secondary">
+          <ButtonLink onClick={beforeLeaving} href={`/login?next=${encodeURIComponent(returnTo ?? (pathname === "/" ? "/convert" : pathname))}`}>
+            Log in
+          </ButtonLink>
+          <ButtonLink onClick={beforeLeaving} href="/signup" variant="secondary">
             Create an account
           </ButtonLink>
         </div>

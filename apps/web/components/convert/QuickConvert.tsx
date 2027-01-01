@@ -3,23 +3,22 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Download } from "lucide-react";
-import Alert from "@/components/ui/Alert";
 import Button from "@/components/ui/Button";
 import FileDropzone, { SelectedFile } from "@/components/convert/FileDropzone";
 import SuccessMark from "@/components/convert/SuccessMark";
 import TargetPicker from "@/components/convert/TargetPicker";
 import StylePicker from "@/components/templates/StylePicker";
 import { useStyleChoice } from "@/components/templates/useStyleChoice";
+import PreviewNotice from "@/components/preview/PreviewNotice";
+import { usePreviewWindow } from "@/components/preview/usePreviewWindow";
 import { useFileChoice } from "@/components/convert/useFileChoice";
-import { requestConversion, saveBlob } from "@/lib/convert/client";
+import { saveBlob } from "@/lib/convert/client";
 import { formatBytes } from "@/lib/dashboard/stats";
 import type { Template } from "@/lib/templates";
 import { FORMAT_NAMES } from "@/lib/tools";
 
 type Phase =
   | { name: "choose" }
-  | { name: "working" }
-  | { name: "failed"; message: string }
   | { name: "done"; blob: Blob; filename: string; saved: boolean };
 
 /** The converter on public pages. Works signed out; nothing about it needs an account. */
@@ -38,6 +37,9 @@ export default function QuickConvert({
   const { file, select, targets, target, setTarget, problem } = useFileChoice(to);
   const { choice, setChoice } = useStyleChoice(target?.targetExt);
   const [phase, setPhase] = useState<Phase>({ name: "choose" });
+  const preview = usePreviewWindow(({ result }, mine) => {
+    if (mine && result) setPhase({ name: "done", blob: result.blob, filename: result.filename, saved: result.conversionId !== null });
+  });
   const doneRef = useRef<HTMLHeadingElement>(null);
 
   // The button that had focus is gone once the result shows.
@@ -48,26 +50,8 @@ export default function QuickConvert({
   function pick(next: File | null) {
     select(next);
     setPhase({ name: "choose" });
+    preview.forget();
   }
-
-  async function convert() {
-    if (!file || !target || problem) return;
-    setPhase({ name: "working" });
-    const result = await requestConversion({ file, type: target.type, style: choice });
-    if (!result.ok) {
-      setPhase({ name: "failed", message: result.message });
-      return;
-    }
-    saveBlob(result.blob, result.filename);
-    setPhase({
-      name: "done",
-      blob: result.blob,
-      filename: result.filename,
-      saved: result.conversionId !== null,
-    });
-  }
-
-  const working = phase.name === "working";
 
   return (
     <section
@@ -125,8 +109,6 @@ export default function QuickConvert({
             file={file}
             problem={problem}
             onRemove={() => pick(null)}
-            disabled={working}
-            convertingTo={working ? target?.targetExt : undefined}
           />
           {problem ? (
             <Button variant="secondary" onClick={() => pick(null)}>
@@ -134,7 +116,7 @@ export default function QuickConvert({
             </Button>
           ) : (
             <>
-              <TargetPicker targets={targets} value={target} onChange={setTarget} disabled={working} />
+              <TargetPicker targets={targets} value={target} onChange={setTarget} />
               {target ? (
                 <StylePicker
                   format={target.targetExt}
@@ -142,17 +124,16 @@ export default function QuickConvert({
                   onChange={setChoice}
                   templates={templates}
                   signedIn={signedIn}
-                  disabled={working}
                 />
               ) : null}
-              {phase.name === "failed" ? <Alert>{phase.message}</Alert> : null}
-              <Button size="lg" onClick={convert} loading={working} disabled={!target}>
-                {working
-                  ? "Converting…"
-                  : target
-                    ? `Convert to ${FORMAT_NAMES[target.targetExt]}`
-                    : "Pick a format to continue"}
+              <Button
+                size="lg"
+                disabled={!target}
+                onClick={() => target && preview.launch({ file, type: target.type, targetExt: target.targetExt, choice })}
+              >
+                {target ? `Convert to ${FORMAT_NAMES[target.targetExt]}` : "Pick a format to continue"}
               </Button>
+              <PreviewNotice isOpen={preview.isOpen} error={preview.error} onShow={preview.show} />
             </>
           )}
         </div>

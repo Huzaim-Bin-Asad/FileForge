@@ -81,7 +81,7 @@ export default async function ConvertSessionPage({ params }: Params) {
   });
 
   return (
-    <WorkspaceShell title="Convert" subtitle="Results download right away and are saved to your history.">
+    <WorkspaceShell title="Convert" subtitle="Check and edit the result before you download it. Downloads are saved to your history.">
       <div className="flex flex-col gap-5">
         <ConvertPanel
           key={sessionId}
