@@ -5,9 +5,9 @@ import { db } from "@/lib/db/client";
 import { authAttempts } from "@/lib/db/schema";
 
 /**
- * Guess limits that follow the account. lib/rateLimit.ts counts per IP and is
- * off without Upstash, so on its own it can't stop someone who spreads guesses
- * over many addresses. These are in Postgres and always on.
+ * Guess limits that follow the account. lib/rateLimit.ts counts per IP in
+ * memory, so on its own it can't stop someone who spreads guesses over many
+ * addresses. These are in Postgres and always on.
  */
 const LIMITS = {
   /** Authenticator and backup codes, at login and when turning 2FA off. */

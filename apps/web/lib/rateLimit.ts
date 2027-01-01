@@ -1,49 +1,49 @@
-import { Ratelimit } from "@upstash/ratelimit";
-import { Redis } from "@upstash/redis";
 import type { NextRequest } from "next/server";
 
-const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
-const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
-const redis = redisUrl && redisToken ? new Redis({ url: redisUrl, token: redisToken }) : null;
+/** Above this many entries, expired ones are cleared out, then the oldest. */
+const MAX_ENTRIES = 10_000;
 
-if (!redis && process.env.NODE_ENV === "production") {
-  console.warn(
-    "UPSTASH_REDIS_REST_URL/TOKEN not set — auth endpoints are running without rate limiting."
-  );
+const hits = new Map<string, { count: number; resetAt: number }>();
+
+function makeRoom(now: number) {
+  if (hits.size < MAX_ENTRIES) return;
+  for (const [key, entry] of hits) {
+    if (entry.resetAt <= now) hits.delete(key);
+  }
+  for (const key of hits.keys()) {
+    if (hits.size < MAX_ENTRIES) break;
+    hits.delete(key);
+  }
 }
 
-const limiters = new Map<string, Ratelimit>();
-
 /**
- * Sliding-window rate limit keyed by client IP + `bucket`. Returns
- * `{ success: true }` (no-op) when Upstash isn't configured, so this is
- * safe to call in every environment, including local dev, without setup.
+ * Fixed-window rate limit keyed by client IP + `bucket`, counted in this
+ * server instance's memory. Each instance counts on its own and forgets on
+ * restart, so this slows abuse down rather than capping it exactly. Limits
+ * that must hold everywhere belong in Postgres: see lib/auth/attempts.ts.
  */
 export async function checkRateLimit(
   req: NextRequest,
   bucket: string,
   { limit, windowSeconds }: { limit: number; windowSeconds: number }
 ): Promise<{ success: boolean; retryAfterSeconds?: number }> {
-  if (!redis) return { success: true };
-
-  let limiter = limiters.get(bucket);
-  if (!limiter) {
-    limiter = new Ratelimit({
-      redis,
-      limiter: Ratelimit.slidingWindow(limit, `${windowSeconds} s`),
-      prefix: `fileforge/${bucket}`,
-    });
-    limiters.set(bucket, limiter);
-  }
-
   const ip =
     req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
     req.headers.get("x-real-ip") ??
     "unknown";
 
-  const result = await limiter.limit(ip);
-  if (result.success) return { success: true };
+  const now = Date.now();
+  const key = `${bucket}:${ip}`;
+  const entry = hits.get(key);
 
-  const retryAfterSeconds = Math.max(1, Math.ceil((result.reset - Date.now()) / 1000));
-  return { success: false, retryAfterSeconds };
+  if (!entry || entry.resetAt <= now) {
+    hits.delete(key);
+    makeRoom(now);
+    hits.set(key, { count: 1, resetAt: now + windowSeconds * 1000 });
+    return { success: true };
+  }
+
+  entry.count += 1;
+  if (entry.count <= limit) return { success: true };
+  return { success: false, retryAfterSeconds: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)) };
 }
