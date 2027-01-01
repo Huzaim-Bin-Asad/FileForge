@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { collections, conversions } from "@/lib/db/schema";
 import { convertFile, ConversionError } from "@/lib/converters";
+import type { OutputStyle } from "@/lib/converters/style";
 import type { ConvertedFile } from "@/lib/converters/types";
 import {
   buildConversionBlobPath,
@@ -26,6 +27,8 @@ interface RunConversionInput {
   filename: string;
   /** The upload's MIME type as reported by the client; often empty, so optional. */
   inputMimeType?: string | null;
+  /** How the output should look. Plain when left out. */
+  style?: OutputStyle | null;
 }
 
 interface RunConversionOutput {
@@ -190,6 +193,7 @@ export async function runConversion({
   buffer,
   filename,
   inputMimeType = null,
+  style = null,
 }: RunConversionInput): Promise<RunConversionOutput> {
   const jobId = userId
     ? await bestEffort("create", () =>
@@ -201,7 +205,7 @@ export async function runConversion({
 
   let result;
   try {
-    result = await convertFile(conversionType, buffer, filename);
+    result = await convertFile(conversionType, buffer, filename, style);
   } catch (err) {
     if (jobId) {
       await bestEffort("fail", () =>

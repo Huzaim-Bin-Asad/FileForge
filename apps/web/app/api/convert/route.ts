@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { runConversion, ConversionError } from "@/lib/conversions";
+import { CUSTOM_STYLE_LOGIN, parseStyleChoice } from "@/lib/templates";
 import { getJobIdForError } from "@/lib/jobs";
 import { getSessionUser, rotateSession } from "@/lib/auth/session";
 import { claimSession, isSessionId } from "@/lib/convertSessions";
@@ -64,6 +65,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Your session expired. Log in again." }, { status: 401 });
   }
 
+  const choice = parseStyleChoice(formData.get("preset"), formData.get("style"), conversionType, file.name);
+  if (!choice.ok) return NextResponse.json({ error: choice.error }, { status: 400 });
+  // Anyone can use a ready-made style; changing one takes an account.
+  if (choice.custom && !user) {
+    return NextResponse.json({ error: CUSTOM_STYLE_LOGIN }, { status: 401 });
+  }
+
   const inputBuffer = Buffer.from(await file.arrayBuffer());
 
   try {
@@ -78,6 +86,7 @@ export async function POST(req: NextRequest) {
       buffer: inputBuffer,
       filename: file.name,
       inputMimeType: file.type,
+      style: choice.style,
     });
 
     const headers: Record<string, string> = {

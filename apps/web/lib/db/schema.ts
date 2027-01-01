@@ -12,6 +12,7 @@ import {
   check,
   customType,
 } from "drizzle-orm/pg-core";
+import type { OutputStyle, StyledFormat } from "../converters/style";
 
 const bytea = customType<{ data: Buffer }>({
   dataType() {
@@ -189,6 +190,24 @@ export const collections = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("collections_user_id_idx").on(table.userId)]
+);
+
+/** Output styles people have saved. The settings only, never a file they uploaded. See lib/converters/style.ts. */
+export const templates = pgTable(
+  "templates",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** The output format it is for, e.g. "xlsx". */
+    format: text("format").$type<StyledFormat>().notNull(),
+    style: jsonb("style").$type<OutputStyle>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("templates_user_id_idx").on(table.userId)]
 );
 
 export const conversions = pgTable(
