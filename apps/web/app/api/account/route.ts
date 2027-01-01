@@ -4,14 +4,14 @@ import { db } from "@/lib/db/client";
 import { users } from "@/lib/db/schema";
 import { deleteAccountSchema } from "@/lib/auth/validation";
 import { confirmPassword } from "@/lib/auth/confirmIdentity";
-import { clearSessionCookies, getSessionUser } from "@/lib/auth/session";
+import { clearSessionCookies, getSessionUser, hasLiveSession } from "@/lib/auth/session";
 import { listUserBlobPaths, purgeUserBlobs } from "@/lib/conversionStorage";
 
 export const runtime = "nodejs";
 
 export async function DELETE(req: NextRequest) {
   const sessionUser = await getSessionUser();
-  if (!sessionUser) {
+  if (!sessionUser || !(await hasLiveSession(sessionUser.id))) {
     return NextResponse.json({ error: "Not authenticated." }, { status: 401 });
   }
 

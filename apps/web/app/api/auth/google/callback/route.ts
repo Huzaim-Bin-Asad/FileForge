@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { isInternalPath } from "@/lib/internalPath";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
@@ -9,6 +9,8 @@ import {
   exchangeGoogleCode,
   getGoogleClientConfig,
 } from "@/lib/auth/google";
+import { sendGoogleLinkedNotice } from "@/lib/auth/email";
+import { linkGoogleAccount } from "@/lib/auth/linkGoogle";
 import { createSession } from "@/lib/auth/session";
 import { signTwoFactorChallenge } from "@/lib/auth/twoFactorChallenge";
 
@@ -87,16 +89,13 @@ export async function GET(req: NextRequest) {
 
       if (byEmail) {
         stage = "user_link";
-        const [linked] = await db
-          .update(users)
-          .set({
-            googleId: googleUser.sub,
-            name: byEmail.name ?? googleUser.name ?? null,
-            updatedAt: new Date(),
-          })
-          .where(eq(users.id, byEmail.id))
-          .returning();
-        user = linked;
+        user = await linkGoogleAccount(byEmail, googleUser);
+        // After the response: a slow mail server must not hold up the sign-in.
+        after(() =>
+          sendGoogleLinkedNotice(email).catch((e) =>
+            console.error("sendGoogleLinkedNotice failed", e)
+          )
+        );
       } else {
         stage = "user_create";
         const [created] = await db
