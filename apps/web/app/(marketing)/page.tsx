@@ -32,8 +32,11 @@ export default async function Home({
   return (
     <>
       <section id="top" className="on-ink">
-        <div className={cn(container, "pt-6 pb-9 sm:pt-12 sm:pb-20")}>
-          <div className="grid items-center gap-6 sm:gap-9 lg:grid-cols-[1.15fr_1fr] lg:gap-14">
+        <div className={cn(
+            container,
+            "grid items-center pt-9 pb-12 sm:pt-20 sm:pb-28 lg:min-h-[min(100svh-4.5rem,52rem)] lg:py-16"
+          )}>
+          <div className="grid min-w-0 items-center gap-6 sm:gap-9 lg:grid-cols-[1.15fr_1fr] lg:gap-14">
             <div>
               <h1 className="type-display text-[min(13.5vw,3.5rem)] whitespace-nowrap text-ink sm:text-[min(17.5vw,9rem)] lg:text-[min(9.2vw,7.5rem)]">
                 <span className="unveil block">Turn this file</span>{" "}
@@ -74,18 +77,18 @@ export default async function Home({
         title="Convert files from your own code"
         intro="Send a file, check on the job, download the result. Any language that can make an HTTP request will do."
       >
-        <div className="reveal grid items-start gap-6 sm:gap-8 lg:grid-cols-[1.6fr_1fr] lg:gap-16">
+        <div className="reveal grid items-start gap-6 sm:gap-8 xl:grid-cols-[minmax(0,1fr)_17rem] xl:gap-12">
           <CodeBlock
             title="Convert a file in three calls"
             code={apiExamples(getAppUrl()).walkthrough}
-            className="sm:[&_pre]:py-8 lg:[&_pre]:text-[15px] lg:[&_pre]:leading-[2]"
+            className="sm:[&_pre]:py-8 lg:[&_pre]:leading-[2]"
           />
-          <div>
-            <p className="leading-relaxed text-ink-muted sm:text-lg">
+          <div className="lg:flex lg:items-center lg:justify-between lg:gap-10 xl:block">
+            <p className="max-w-xl leading-relaxed text-ink-muted sm:text-lg">
               Keys are free and come with every account. Results also appear in your history, next to
               the files you convert by hand.
             </p>
-            <div className="mt-5 flex flex-wrap gap-3 sm:mt-7">
+            <div className="mt-5 flex flex-wrap gap-3 sm:mt-7 lg:max-xl:mt-0 lg:max-xl:shrink-0">
               <ButtonLink href="/docs">Read the API docs</ButtonLink>
               <ButtonLink href="/api-keys" prefetch={false} variant="secondary">
                 Get a key

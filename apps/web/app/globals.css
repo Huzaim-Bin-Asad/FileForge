@@ -35,7 +35,7 @@
   color-scheme: light;
 }
 :root {
-  --fmt-pdf: #bf2330;
+  --fmt-pdf: #a32632;
   --fmt-docx: #1c5bb8;
   --fmt-xlsx: #1a7441;
   --fmt-pptx: #b8450c;
@@ -473,6 +473,15 @@
   margin-right: 1.25rem;
   color: var(--code-comment);
   text-align: right;
+  text-indent: 0;
+}
+/* On wide screens long lines wrap instead of scrolling, and line up after the number. */
+@media (width >= 64rem) {
+  .numbered .line {
+    display: block;
+    padding-left: 2.75rem;
+    text-indent: -2.75rem;
+  }
 }
 
 /* The next format wiping over the current one while a file converts. */

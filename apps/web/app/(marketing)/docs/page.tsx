@@ -124,7 +124,7 @@ export default function DocsPage() {
           </ul>
         </nav>
 
-        <div className="min-w-0 max-w-3xl space-y-14">
+        <div className="min-w-0 max-w-4xl space-y-14">
           <DocSection id="authentication">
             <p>
               Send your key with every request, either as <Code>Authorization: Bearer ff_live_…</Code>{" "}

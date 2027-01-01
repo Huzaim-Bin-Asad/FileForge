@@ -56,7 +56,7 @@ export default function CodeBlock({
         </button>
       </figcaption>
       {/* Focusable so a keyboard can scroll a long line into view. */}
-      <pre tabIndex={0} className="overflow-x-auto px-4 py-3.5 font-mono text-[12.5px] leading-[1.7] sm:p-5 sm:text-[14px] sm:leading-[1.8] focus-visible:-outline-offset-2 focus-visible:outline-white">
+      <pre tabIndex={0} className="overflow-x-auto px-4 py-3.5 font-mono text-[12.5px] leading-[1.7] sm:p-5 sm:text-[14px] sm:leading-[1.8] lg:wrap-anywhere lg:whitespace-pre-wrap focus-visible:-outline-offset-2 focus-visible:outline-white">
         <code className={cn(lines.length > 1 && "numbered")}>
           {lines.map((line, i) => (
             <span key={i} className="line">
