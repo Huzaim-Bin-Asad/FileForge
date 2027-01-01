@@ -45,7 +45,6 @@ Set these in Vercel → Project → Settings → Environment Variables (see
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` | Recommended | Gmail: `smtp.gmail.com` / `465` / `true`. Without SMTP configured, password-reset links and email-change codes only appear in function logs |
 | `SMTP_USER` / `SMTP_PASSWORD` | Recommended | Gmail address + a Google App Password (requires 2-Step Verification). Server-only |
 | `EMAIL_FROM` | Recommended | e.g. `FileForge <you@gmail.com>`; defaults to `FileForge <SMTP_USER>`. Gmail only sends as `SMTP_USER` (or a verified alias) |
-| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Optional | Rate-limits login/signup/forgot-password; silently skipped if unset |
 
 ## 4. Google OAuth redirect URI
 
