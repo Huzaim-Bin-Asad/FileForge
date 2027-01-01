@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import { Archivo, Geist_Mono } from "next/font/google";
 import "./globals.css";
@@ -50,6 +50,9 @@ export const metadata: Metadata = {
     "Convert between PDF, Word, Excel, PowerPoint, EPUB, HTML, Markdown and plain text. Free, up to 4 MB per file, no account needed.",
   openGraph: { siteName: "FileForge", type: "website" },
 };
+
+/** Light whatever the phone is set to. The app's own dark theme overrides this in globals.css. */
+export const viewport: Viewport = { colorScheme: "only light" };
 
 export default function RootLayout({
   children,

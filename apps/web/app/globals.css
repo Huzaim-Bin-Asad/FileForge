@@ -32,7 +32,8 @@
   --on-danger: #ffffff;
   --code: #0b1d1f;
   --code-ink: #e3ecea;
-  color-scheme: light;
+  /* "only" stops phone browsers from recoloring the page when the phone is in dark mode. */
+  color-scheme: only light;
 }
 :root {
   --fmt-pdf: #a32632;
