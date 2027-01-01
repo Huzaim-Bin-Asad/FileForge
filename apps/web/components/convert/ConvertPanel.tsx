@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Download, Loader2, XCircle } from "lucide-react";
+import Alert from "@/components/ui/Alert";
 import Button, { iconButtonClass } from "@/components/ui/Button";
 import Card, { CardHeader } from "@/components/ui/Card";
 import Dropdown from "@/components/ui/Dropdown";
@@ -11,8 +12,7 @@ import FileDropzone, { SelectedFile } from "@/components/convert/FileDropzone";
 import TargetPicker from "@/components/convert/TargetPicker";
 import StylePicker from "@/components/templates/StylePicker";
 import { useStyleChoice } from "@/components/templates/useStyleChoice";
-import PreviewNotice from "@/components/preview/PreviewNotice";
-import { usePreviewWindow } from "@/components/preview/usePreviewWindow";
+import { useStartPreview } from "@/components/preview/useStartPreview";
 import { useFileChoice } from "@/components/convert/useFileChoice";
 import type { Template } from "@/lib/templates";
 import { FORMAT_NAMES } from "@/lib/tools";
@@ -45,18 +45,17 @@ export default function ConvertPanel({
   templates?: Template[];
 }) {
   const router = useRouter();
-  const { file, select, targets, target, setTarget, problem } = useFileChoice();
+  const { file, select, restore, targets, target, setTarget, problem } = useFileChoice();
   const { choice, setChoice } = useStyleChoice(target?.targetExt);
   const [collectionId, setCollectionId] = useState("");
-  const preview = usePreviewWindow((message, mine) => {
-    if (message.sessionId !== sessionId) return;
-    if (mine && message.result) select(null);
-    // The server has recorded it, so this brings in its row and "Recent files".
-    router.refresh();
+  const preview = useStartPreview((handoff) => {
+    restore(handoff.file, handoff.type);
+    setChoice(handoff.choice);
+    setCollectionId(handoff.collectionId ?? "");
   });
 
-  // Conversions run in the preview window, or were left behind by a reload.
-  // Either way they finish on the server, so ask until they have.
+  // A conversion the preview page was left in the middle of finishes on the
+  // server, so ask until it has.
   const waitingOnServer = serverAttempts.some((a) => a.status === "processing");
   useEffect(() => {
     if (!waitingOnServer) return;
@@ -74,21 +73,16 @@ export default function ConvertPanel({
     [collections]
   );
 
-  function choose(next: File | null) {
-    select(next);
-    preview.forget();
-  }
-
   return (
     <>
       <div className="dog-ear rounded-xl border border-line-strong bg-surface-elevated p-3 pt-8 sm:p-7 sm:pt-12">
         {!file ? (
-          <FileDropzone onFileSelect={choose} />
+          <FileDropzone onFileSelect={select} />
         ) : (
           <div className="flex flex-col gap-4 sm:gap-6">
-            <SelectedFile file={file} problem={problem} onRemove={() => choose(null)} />
+            <SelectedFile file={file} problem={problem} onRemove={() => select(null)} />
             {problem ? (
-              <Button variant="secondary" onClick={() => choose(null)} className="self-start">
+              <Button variant="secondary" onClick={() => select(null)} className="self-start">
                 Choose another file
               </Button>
             ) : (
@@ -122,11 +116,12 @@ export default function ConvertPanel({
                 <Button
                   size="lg"
                   disabled={!target}
-                  onClick={() => target && preview.launch({ file, type: target.type, targetExt: target.targetExt, choice, sessionId, collectionId })}
+                  loading={preview.starting}
+                  onClick={() => target && preview.start({ file, type: target.type, targetExt: target.targetExt, choice, sessionId, collectionId })}
                 >
                   {target ? `Convert to ${FORMAT_NAMES[target.targetExt]}` : "Pick a format to continue"}
                 </Button>
-                <PreviewNotice isOpen={preview.isOpen} error={preview.error} onShow={preview.show} />
+                {preview.error ? <Alert>{preview.error}</Alert> : null}
               </>
             )}
           </div>

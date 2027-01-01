@@ -21,7 +21,7 @@ Files can be up to 4 MB. Text and basic structure carry over; page layout, image
 
 ## Preview and editing
 
-Pressing Convert on the site opens a preview of the result in its own window (`/preview`), where the text, lists and tables can be changed before downloading. The browser sends back only the changes, and the server applies them to a fresh read of the file (`apps/web/lib/converters/edits.ts`). The file reaches that window through IndexedDB, never a link (`apps/web/lib/preview/store.ts`). PDFs don't record headings, lists or tables, so those are worked out from text size, weight and position (`pdfLayout.ts`). Very long documents are previewed in part and converted whole. The public API converts without a preview.
+Pressing Convert on the site opens a preview of the result on its own page (`/preview`), where the text, lists and tables can be changed before downloading. The browser sends back only the changes, and the server applies them to a fresh read of the file (`apps/web/lib/converters/edits.ts`). The file reaches that page through IndexedDB, never a link (`apps/web/lib/preview/store.ts`). PDFs don't record headings, lists or tables, so those are worked out from text size, weight and position (`pdfLayout.ts`). Very long documents are previewed in part and converted whole. The public API converts without a preview.
 
 ## Styles and templates
 

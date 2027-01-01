@@ -2,7 +2,7 @@ import type { DraftSection } from "@/components/preview/draft";
 import type { StyleChoice } from "@/components/templates/useStyleChoice";
 
 /**
- * Hands a file to the preview window and keeps the changes made there, so
+ * Hands a file to the preview page and keeps the changes made there, so
  * reloading it or logging in doesn't lose them. It all stays in this browser,
  * until the file is downloaded or a day has passed.
  */
@@ -52,43 +52,12 @@ async function run<T>(mode: IDBTransactionMode, work: (store: (name: (typeof STO
 }
 
 export const putHandoff = (id: string, handoff: Handoff) => run("readwrite", (store) => void store("files").put(handoff, id));
+export const getHandoff = (id: string) => run<Handoff | undefined>("readonly", (store) => store("files").get(id));
 export const putDraft = (id: string, draft: SavedDraft) => run("readwrite", (store) => void store("drafts").put(draft, id));
 export const getDraft = (id: string) => run<SavedDraft | undefined>("readonly", (store) => store("drafts").get(id));
 export const removePreview = (id: string) => run("readwrite", (store) => STORES.forEach((name) => store(name).delete(id)));
 
-/** The window opens before its file is stored, so this waits a little for it. */
-export async function waitForHandoff(id: string, signal: AbortSignal): Promise<Handoff | null> {
-  for (let tries = 0; tries < 25 && !signal.aborted; tries++) {
-    const found = await run<Handoff | undefined>("readonly", (store) => store("files").get(id));
-    if (found) return found;
-    await new Promise((resolve) => window.setTimeout(resolve, 200));
-  }
-  return null;
-}
-
 export async function removeOldPreviews(): Promise<void> {
   const keys = (await run("readonly", (store) => store("files").getAllKeys())) ?? [];
   for (const key of keys) if (!(Date.now() - parseInt(String(key)) < KEEP_MS)) await removePreview(String(key));
-}
-
-/* ---------- Telling the page it came from ---------- */
-
-export interface PreviewMessage {
-  id: string;
-  sessionId?: string;
-  /** Null when converting failed. */
-  result: { blob: Blob; filename: string; conversionId: string | null } | null;
-}
-const CHANNEL = "fileforge-preview";
-
-export function announce(message: PreviewMessage): void {
-  const channel = new BroadcastChannel(CHANNEL);
-  channel.postMessage(message);
-  channel.close();
-}
-
-export function onPreviewMessage(listener: (message: PreviewMessage) => void): () => void {
-  const channel = new BroadcastChannel(CHANNEL);
-  channel.onmessage = (event: MessageEvent<PreviewMessage>) => listener(event.data);
-  return () => channel.close();
 }

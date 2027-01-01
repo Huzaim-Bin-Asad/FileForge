@@ -1,7 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { ArrowLeft, CheckCircle2, Download, Loader2, Palette, Undo2, X } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useEffectEvent, useReducer, useRef, useState } from "react";
+import { ArrowLeft, Download, Loader2, Palette, Undo2 } from "lucide-react";
+import SuccessMark from "@/components/convert/SuccessMark";
 import DocumentEditor from "@/components/preview/DocumentEditor";
 import { EMPTY_DRAFT, draftReducer, toEdits, type DraftAction } from "@/components/preview/draft";
 import StylePicker from "@/components/templates/StylePicker";
@@ -11,10 +14,12 @@ import Alert from "@/components/ui/Alert";
 import Button, { ButtonLink } from "@/components/ui/Button";
 import { requestConversion, requestPreview, saveBlob } from "@/lib/convert/client";
 import { isStyledFormat } from "@/lib/converters/style";
-import { announce, getDraft, putDraft, putHandoff, removePreview, waitForHandoff, type Handoff, type SavedDraft } from "@/lib/preview/store";
+import { getDraft, getHandoff, putDraft, putHandoff, removePreview, type Handoff, type SavedDraft } from "@/lib/preview/store";
 import type { Template } from "@/lib/templates";
 import { FORMAT_NAMES } from "@/lib/tools";
 import { cn } from "@/lib/utils";
+
+const LINK = "font-medium text-ember-deep underline underline-offset-3";
 
 type Loading =
   | { status: "loading" }
@@ -22,8 +27,8 @@ type Loading =
   | { status: "failed"; message: string }
   | { status: "ready"; handoff: Handoff; draft: SavedDraft };
 
-/** Finds the file this window was opened for and reads it, then hands over to the editor. */
-export default function PreviewWindow({ id, templates, signedIn }: { id: string; templates: Template[]; signedIn: boolean }) {
+/** Finds the chosen file and reads it, then hands over to the editor. */
+export default function PreviewScreen({ id, templates, signedIn }: { id: string; templates: Template[]; signedIn: boolean }) {
   const [state, setState] = useState<Loading>({ status: "loading" });
 
   const loading = state.status === "loading";
@@ -32,7 +37,7 @@ export default function PreviewWindow({ id, templates, signedIn }: { id: string;
     const controller = new AbortController();
     const { signal } = controller;
     async function load(): Promise<Loading> {
-      const handoff = await waitForHandoff(id, signal);
+      const handoff = await getHandoff(id);
       if (!handoff) return { status: "missing" };
       const saved = await getDraft(id);
       if (saved) return { status: "ready", handoff, draft: saved };
@@ -87,8 +92,7 @@ function Editor({ id, handoff, draft: initial, templates, signedIn }: { id: stri
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ filename: string; saved: boolean } | null>(null);
-  // Only a window that a page opened may close itself.
-  const [canClose] = useState(() => window.opener !== null);
+  const router = useRouter();
 
   const name = FORMAT_NAMES[format]!;
   const edited = draft.sections.some((s) => s.changed);
@@ -119,6 +123,8 @@ function Editor({ id, handoff, draft: initial, templates, signedIn }: { id: stri
       window.removeEventListener("pagehide", keep);
     };
   }, [keep]);
+  const keepNow = useEffectEvent(keep);
+  useEffect(() => () => void keepNow(), []);
 
   const undoRef = useRef<HTMLDivElement>(null);
   const edit = useCallback((action: DraftAction) => {
@@ -137,28 +143,26 @@ function Editor({ id, handoff, draft: initial, templates, signedIn }: { id: stri
     setBusy(false);
     if (!result.ok) {
       setError(result.message);
-      announce({ id, sessionId, result: null });
       return;
     }
     const { blob, filename, conversionId } = result;
     saveBlob(blob, filename);
     setDone({ filename, saved: conversionId !== null });
-    announce({ id, sessionId, result: { blob, filename, conversionId } });
     kept.current = { sections, choice, stored: false };
     removePreview(id).catch(() => {
       // It goes with the next day's clean-up.
     });
+    // Or going back would show the history as it was before.
+    router.refresh();
   }
 
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-30 border-b border-line bg-surface-elevated">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:px-5">
-          {canClose ? null : (
-            <ButtonLink href={handoff.from} variant="ghost" size="sm" aria-label="Back to the converter" className="-ml-1 px-2.5">
-              <ArrowLeft className="h-4.5 w-4.5" aria-hidden="true" />
-            </ButtonLink>
-          )}
+          <ButtonLink href={`${handoff.from}?resume=${id}`} variant="ghost" size="sm" aria-label="Back to the converter" className="-ml-1 px-2.5">
+            <ArrowLeft className="h-4.5 w-4.5" aria-hidden="true" />
+          </ButtonLink>
           <div className="min-w-0 flex-1 basis-40">
             <h1 className="truncate text-[15px] font-semibold text-ink" title={file.name}>
               {file.name}
@@ -190,16 +194,32 @@ function Editor({ id, handoff, draft: initial, templates, signedIn }: { id: stri
             </div>
           ) : done ? (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line px-3 py-2 text-sm text-ink sm:px-5">
-              <CheckCircle2 className="h-4.5 w-4.5 shrink-0 text-success" aria-hidden="true" />
+              <SuccessMark />
               <p className="min-w-0 flex-1 basis-48 break-words">
-                {done.filename} is in your downloads{done.saved ? " and your history" : ""}. You can keep editing and download again.
+                {done.filename} should be in your downloads.{" "}
+                {done.saved ? (
+                  <>
+                    It’s also in your{" "}
+                    <Link href="/history" className={LINK}>
+                      history
+                    </Link>
+                    .
+                  </>
+                ) : signedIn ? (
+                  "This copy wasn’t saved to your history, so keep the download."
+                ) : (
+                  <>
+                    We didn’t keep a copy.{" "}
+                    <Link href="/signup" className={LINK}>
+                      Create an account
+                    </Link>{" "}
+                    if you want results saved next time.
+                  </>
+                )}
               </p>
-              {canClose ? (
-                <Button variant="ghost" size="sm" onClick={() => window.close()}>
-                  <X className="h-4 w-4" aria-hidden="true" />
-                  Close window
-                </Button>
-              ) : null}
+              <ButtonLink href={handoff.from} variant="secondary" size="sm">
+                Convert another file
+              </ButtonLink>
             </div>
           ) : null}
         </div>
