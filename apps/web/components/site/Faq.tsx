@@ -8,7 +8,12 @@ import { cn } from "@/lib/utils";
 
 const link = "font-medium text-ember-deep underline underline-offset-3";
 
+/** In the order they come up: can I use it, what will I get, why did it fail, where does my file go. */
 const FAQS: { q: string; a: ReactNode }[] = [
+  {
+    q: "Do I need an account, and does it cost anything?",
+    a: "No to both. You can convert without signing up, and there is no paid plan. A free account adds a history of your files and keys for the API.",
+  },
   {
     q: "Will the result look exactly like my original?",
     a: (
@@ -23,8 +28,41 @@ const FAQS: { q: string; a: ReactNode }[] = [
     ),
   },
   {
+    q: "Do Excel formulas still work afterwards?",
+    a: "No. You get the result each formula had when the file was last saved, not the formula itself. Keep your original spreadsheet if you need to recalculate.",
+  },
+  {
     q: "Can it read scanned PDFs?",
     a: "No. A scan is a picture of a page, and FileForge doesn’t do text recognition. If you can select the text in your PDF viewer, it will convert.",
+  },
+  {
+    q: "Does it work with languages like Arabic, Chinese or Russian?",
+    a: "Between the other formats, yes. The exception is converting to PDF: only Western European letters can be printed there, and anything else comes out as a question mark.",
+  },
+  {
+    q: "Can I use older files, like .doc or .xls?",
+    a: "Not directly. Open the file in Word, Excel or PowerPoint, save it as .docx, .xlsx or .pptx, then convert that copy.",
+  },
+  {
+    q: "Why won’t my file convert?",
+    a: "Usually because it is password-protected, damaged, or not the type its name says. Remove the password or save a fresh copy, then try again. E-books with DRM can’t be opened at all.",
+  },
+  {
+    q: `Why is the limit ${MAX_UPLOAD_LABEL}?`,
+    a: "It is the largest upload our hosting accepts in one request, with a little room to spare. Splitting a long PDF or removing its images usually gets it under.",
+  },
+  {
+    q: "Can I convert several files at once?",
+    a: (
+      <>
+        Not on this page, which takes one file at a time. For a batch, send the files one after
+        another from your own code with the{" "}
+        <Link href="/docs" className={link}>
+          API
+        </Link>
+        .
+      </>
+    ),
   },
   {
     q: "What happens to my file?",
@@ -40,20 +78,8 @@ const FAQS: { q: string; a: ReactNode }[] = [
     ),
   },
   {
-    q: `Why is the limit ${MAX_UPLOAD_LABEL}?`,
-    a: "It is the largest upload our hosting accepts in one request, with a little room to spare. Splitting a long PDF or removing its images usually gets it under.",
-  },
-  {
-    q: "Can I convert files from my own code?",
-    a: (
-      <>
-        Yes. Create a free account, generate a key and send files to the{" "}
-        <Link href="/docs" className={link}>
-          API
-        </Link>
-        .
-      </>
-    ),
+    q: "Is my file shared with anyone?",
+    a: "Not with any other conversion service. FileForge converts it on its own server, which is hosted on Vercel. Saved files have no public link and open only with your login or your API key.",
   },
 ];
 

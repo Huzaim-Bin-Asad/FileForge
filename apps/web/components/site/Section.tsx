@@ -36,7 +36,7 @@ export function Section({
           split && "grid gap-x-16 gap-y-6 sm:gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]"
         )}
       >
-        <div className={cn(!split && "mb-6 sm:mb-14")}>
+        <div className={split ? "lg:sticky lg:top-28 lg:self-start" : "mb-6 sm:mb-14"}>
           <h2 id={`${id}-title`} className="reveal type-display max-w-4xl text-4xl text-ink sm:text-7xl">
             {title}
           </h2>
