@@ -5,7 +5,7 @@ import Faq from "@/components/site/Faq";
 import FormatProof from "@/components/site/FormatProof";
 import FormatRibbon from "@/components/site/FormatRibbon";
 import { Section, container } from "@/components/site/Section";
-import { ToolIndex } from "@/components/site/ToolDirectory";
+import ToolFolders from "@/components/site/ToolFolders";
 import { ButtonLink } from "@/components/ui/Button";
 import { getSessionUser } from "@/lib/auth/session";
 import { apiExamples, getAppUrl } from "@/lib/apiExamples";
@@ -63,9 +63,9 @@ export default async function Home({
       <Section
         id="tools"
         title={`All ${TOOLS.length} conversions`}
-        intro="Any format to any other. Each page says exactly what carries over and what doesn’t."
+        intro="Open the folder for the file you have, then pick what it should become."
       >
-        <ToolIndex />
+        <ToolFolders />
       </Section>
 
       <Section

@@ -9,39 +9,6 @@ const GROUPS = Object.entries(FORMAT_NAMES).map(([ext, name]) => ({
   tools: TOOLS.filter((t) => t.from === ext),
 }));
 
-/** Every conversion on one screen: what you have down the side, what you need along each row. */
-export function ToolIndex() {
-  return (
-    <ul className="border-t-2 border-ink">
-      {GROUPS.map((group) => (
-        <li
-          key={group.ext}
-          className="unfold-row grid gap-x-8 gap-y-1.5 border-b border-line-strong py-3 sm:gap-y-3 sm:py-5 lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-center"
-        >
-          <h3 className="type-display text-2xl text-ink sm:text-4xl">From {group.name}</h3>
-          <ul className="grid grid-cols-7 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
-            {group.tools.map((t) => (
-              <li key={t.slug}>
-                <Link
-                  href={`/tools/${t.slug}`}
-                  prefetch={false}
-                  className="wipe wipe-ember flex min-h-11 items-center gap-2 rounded-lg text-[15px] sm:inline-flex sm:border sm:border-line-strong sm:px-2.5 font-medium text-ink"
-                >
-                  <FormatTag ext={t.to} className="h-8 w-full text-[13px] sm:h-5.5 sm:w-10 sm:text-xs" />
-                  <span className="sr-only sm:not-sr-only">
-                    <span className="sr-only">{group.name} to </span>
-                    {FORMAT_NAMES[t.to]}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 /** Every conversion FileForge does, each with what comes out the other side. */
 export default function ToolDirectory() {
   return (
