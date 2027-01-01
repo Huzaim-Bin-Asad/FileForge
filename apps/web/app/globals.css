@@ -509,8 +509,8 @@
  * so a sheet changes format exactly where it crosses the line.
  */
 .ribbon {
-  --beat: 4.2s;
-  --sheets: 10;
+  --beat: 5.6s;
+  --sheets: 8;
 }
 .ribbon-half {
   position: absolute;
@@ -533,7 +533,8 @@
 }
 .ribbon-track > * {
   display: grid;
-  width: max(7rem, 11vw);
+  /* Seven of these are wider than the screen, so no format shows twice at once. */
+  width: max(7.5rem, 16vw);
   flex: none;
   place-items: center;
 }
