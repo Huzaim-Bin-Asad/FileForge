@@ -623,9 +623,6 @@
   .wipe::before {
     transition: transform 0.38s var(--ease-out-soft);
   }
-  .ribbon[data-paused] .ribbon-track {
-    animation-play-state: paused;
-  }
 
   /*
    * Tied to scroll position by the browser, with no script and nothing hidden
