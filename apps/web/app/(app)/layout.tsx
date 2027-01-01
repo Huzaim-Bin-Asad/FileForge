@@ -1,8 +1,5 @@
-import { eq } from "drizzle-orm";
-import { db } from "@/lib/db/client";
-import { users } from "@/lib/db/schema";
+import { getAccountTheme } from "@/lib/accountTheme";
 import { getSessionUser } from "@/lib/auth/session";
-import type { AppearanceColors } from "@/lib/appearance";
 import { WorkspaceSidebar, WorkspaceTabBar, WorkspaceTopbar } from "@/components/workspace/WorkspaceNav";
 import Toaster from "@/components/ui/Toaster";
 import AppearanceProvider from "@/components/appearance/AppearanceProvider";
@@ -14,27 +11,9 @@ export default async function AppLayout({
 }) {
   const user = await getSessionUser();
 
-  // The lightweight session check above only decodes the access-token
-  // cookie. It doesn't carry the theme columns, and its email can be up to 15
-  // minutes behind a change, so both come from a small query.
-  let colors: AppearanceColors | null = null;
-  let email = user?.email ?? "";
-  if (user) {
-    const [row] = await db
-      .select({
-        email: users.email,
-        themeBackground: users.themeBackground,
-        themeAccent: users.themeAccent,
-        themeText: users.themeText,
-      })
-      .from(users)
-      .where(eq(users.id, user.id))
-      .limit(1);
-    if (row) email = row.email;
-    if (row?.themeBackground && row.themeAccent && row.themeText) {
-      colors = { background: row.themeBackground, accent: row.themeAccent, text: row.themeText };
-    }
-  }
+  const theme = user ? await getAccountTheme(user.id) : null;
+  const colors = theme?.colors ?? null;
+  const email = theme?.email ?? user?.email ?? "";
 
   return (
     <div className="flex min-h-dvh flex-1 flex-col bg-surface lg:flex-row">
