@@ -20,12 +20,12 @@ import { ConversionError } from "./errors";
 import { escapeHtml } from "./html";
 import { writePdf } from "./pdfWriter";
 import {
-  DEFAULT_STYLE,
   FONTS,
   HEADING_SCALE,
   LINE_HEIGHT,
   MARGIN_POINTS,
   PAGE_POINTS,
+  PLAIN_STYLE,
   bare,
   styleToCss,
   type OutputStyle,
@@ -645,5 +645,5 @@ export const WRITERS: Record<string, (sections: Section[], name: string, style?:
   docx: writeDocx,
   xlsx: writeXlsx,
   pptx: writePptx,
-  pdf: (sections, name, style = DEFAULT_STYLE) => writePdf(sections, name, style),
+  pdf: (sections, name, style = PLAIN_STYLE) => writePdf(sections, name, style),
 };

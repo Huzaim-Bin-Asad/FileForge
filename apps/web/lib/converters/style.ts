@@ -102,6 +102,22 @@ export const DEFAULT_STYLE: OutputStyle = {
   width: "medium",
 };
 
+/** What plain output looks like in a PDF, and in the preview. */
+export const PLAIN_STYLE: OutputStyle = {
+  ...DEFAULT_STYLE,
+  textColor: "#262626",
+  headingColor: "#262626",
+  headerFill: "#ffffff",
+  headerText: "#262626",
+  banded: false,
+  borders: "all",
+  borderColor: "#999999",
+  firstRowHeader: false,
+  freezeHeader: false,
+  pageSize: "letter",
+  pageNumbers: false,
+};
+
 export interface StylePreset {
   key: string;
   name: string;

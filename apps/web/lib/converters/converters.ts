@@ -10,6 +10,8 @@ import { readPdf } from "./pdfReader";
 import { READERS } from "./readers";
 import type { OutputStyle } from "./style";
 import { WRITERS } from "./writers";
+import { applyEdits } from "./applyEdits";
+import type { SectionEdit } from "./edits";
 import { epubToPdfBuffer, pdfToEpubBuffer } from "./epub";
 import type { ConversionResult } from "./types";
 
@@ -160,20 +162,32 @@ function markHeaders(sections: Section[]): Section[] {
 }
 
 /**
- * Any pair that doesn't involve PDF, and every pair when there is a style to
- * apply. Plain conversions to and from PDF use the converters above.
+ * Many people make headings by setting a line in bold. When a document has no
+ * real ones, its short bold lines are taken as headings, the first as the title.
  */
-export async function convertDocument(
-  buffer: Buffer,
-  filename: string,
-  from: string,
-  to: string,
-  style?: OutputStyle
-): Promise<ConversionResult> {
+function findHeadings(sections: Section[]): Section[] {
+  if (sections.some((s) => s.blocks.some((b) => b.type === "heading"))) return sections;
+  const text = sections.flatMap((s) => s.blocks).flatMap((b) => (b.type === "table" ? [] : b.runs));
+  const bold = plainText(text.filter((run) => run.bold)).length;
+  // Bold throughout is a choice of font, not a set of headings.
+  if (bold > plainText(text).length * 0.4) return sections;
+  let found = 0;
+  return sections.map((section) => ({
+    ...section,
+    blocks: section.blocks.map((b, i) => {
+      if (b.type !== "paragraph" || b.pre || !section.blocks[i + 1]) return b;
+      const line = plainText(b.runs);
+      if (line.length > 80 || /\n|[.,;:]$/.test(line) || !/\p{L}/u.test(line) || !b.runs.every((run) => run.bold || !run.text.trim())) return b;
+      return { type: "heading" as const, level: found++ === 0 ? 1 : 2, runs: [{ text: line }] };
+    }),
+  }));
+}
+
+/** A file as the document it holds. `to` matters for PDFs, which are divided to suit the output. */
+async function readDocument(buffer: Buffer, from: string, to: string): Promise<Section[]> {
   let sections;
   try {
     sections = await (from === "pdf" ? readPdf(buffer, to) : READERS[from]!(buffer));
-    if (style?.firstRowHeader) sections = markHeaders(sections);
   } catch (err) {
     if (err instanceof ConversionError) throw err;
     console.error(`Reading a .${from} file failed`, err);
@@ -183,6 +197,35 @@ export async function convertDocument(
     );
   }
   assertHasContent(sections);
+  return sections;
+}
+
+/** The same, with headings found where the file doesn't mark them. What the preview shows and its edits refer to. */
+export async function readForEditing(buffer: Buffer, from: string, to: string): Promise<Section[]> {
+  const sections = await readDocument(buffer, from, to);
+  return from === "docx" || from === "html" ? findHeadings(sections) : sections;
+}
+
+/**
+ * Any pair that doesn't involve PDF, and every pair when there is a style or
+ * edits to apply. Other conversions to and from PDF use the converters above.
+ */
+export async function convertDocument(
+  buffer: Buffer,
+  filename: string,
+  from: string,
+  to: string,
+  { style, edits }: { style?: OutputStyle; edits?: SectionEdit[] } = {}
+): Promise<ConversionResult> {
+  // Plain API conversions keep the file's own structure.
+  let sections = await (style || edits ? readForEditing : readDocument)(buffer, from, to);
+  if (edits?.length) {
+    sections = applyEdits(sections, edits);
+    if (!sections.some((s) => s.blocks.length > 0 || s.title)) {
+      throw new ConversionError("Everything was removed, so there is nothing to convert.", 422);
+    }
+  }
+  if (style?.firstRowHeader) sections = markHeaders(sections);
   assertFits(sections, to);
   const name = filename.replace(/\.[^.]+$/, "") || "Converted document";
   return toResult(await WRITERS[to]!(sections, name, style), filename, to as keyof typeof MIME_TYPES);

@@ -1,5 +1,6 @@
 import { CONVERSION_PAIRS, normalizeExtension } from "./catalog";
 import { ConversionError } from "./errors";
+import { toPreview, type PreviewSection, type SectionEdit } from "./edits";
 import { fitStyle, isStyledFormat, type OutputStyle } from "./style";
 import type { ConversionResult, ConvertedFile } from "./types";
 import {
@@ -18,6 +19,7 @@ import {
   epubToPdf,
   pdfToEpub,
   convertDocument,
+  readForEditing,
 } from "./converters";
 
 export { ConversionError };
@@ -117,19 +119,40 @@ export function resolveConversionHandler(
   return { handler, sourceFormat };
 }
 
+/** For a pair already known to fit the file. */
+function direction(conversionType: string, sourceFormat: string) {
+  const from = normalizeExtension(sourceFormat);
+  const to = CONVERSION_PAIRS.find((pair) => pair.type === conversionType)!.extensions.find((ext) => ext !== from)!;
+  return { from, to };
+}
+
+/** What `convertFile` would put in the file, for showing and editing first. */
+export async function previewFile(conversionType: string, buffer: Buffer, filename: string): Promise<PreviewSection[]> {
+  const { sourceFormat } = resolveConversionHandler(conversionType, filename);
+  const { from, to } = direction(conversionType, sourceFormat);
+  return toPreview(await readForEditing(buffer, from, to));
+}
+
 export async function convertFile(
   conversionType: string,
   buffer: Buffer,
   filename: string,
-  /** Ignored for text and Markdown, which have no styling. */
-  style?: OutputStyle | null
+  {
+    style,
+    edits,
+  }: {
+    /** Ignored for text and Markdown, which have no styling. */
+    style?: OutputStyle | null;
+    /** Changes made in the preview. An empty list still means "as previewed". */
+    edits?: SectionEdit[] | null;
+  } = {}
 ): Promise<ConvertedFile> {
   const { handler, sourceFormat } = resolveConversionHandler(conversionType, filename);
-  const from = normalizeExtension(sourceFormat);
-  const to = CONVERSION_PAIRS.find((pair) => pair.type === conversionType)?.extensions.find((ext) => ext !== from);
+  const { from, to } = direction(conversionType, sourceFormat);
+  const look = style && isStyledFormat(to) ? fitStyle(style, to) : undefined;
   const result =
-    style && isStyledFormat(to)
-      ? await convertDocument(buffer, filename, from, to, fitStyle(style, to))
+    look || edits
+      ? await convertDocument(buffer, filename, from, to, { style: look, edits: edits ?? undefined })
       : await handler(buffer, filename);
 
   return {

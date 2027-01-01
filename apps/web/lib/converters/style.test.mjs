@@ -16,7 +16,7 @@ const JSZip = (await import("jszip")).default;
 const { PDFParse } = await import("pdf-parse");
 
 const typeFor = (from, to) => getTargetsForExtension(from).find((t) => t.targetExt === to).type;
-const convert = async (from, to, buffer, style) => (await convertFile(typeFor(from, to), buffer, `my file.${from}`, style)).buffer;
+const convert = async (from, to, buffer, style) => (await convertFile(typeFor(from, to), buffer, `my file.${from}`, { style })).buffer;
 const words = (sections) =>
   sections.flatMap((s) => [s.title ?? "", ...s.blocks.map((b) => (b.type === "table" ? b.rows.flat().join(" ") : b.runs.map((r) => r.text).join("")))]).join(" ");
 const part = async (buffer, path) => (await JSZip.loadAsync(buffer)).file(path).async("string");
@@ -43,7 +43,8 @@ test("values that could break out of CSS or XML are refused", () => {
 
 for (const from of ["pdf", "docx", "xlsx", "pptx", "epub", "html", "md", "txt"]) {
   test(`${from} keeps its words in every styled format`, async () => {
-    const source = Buffer.from(await WRITERS[from](SAMPLE, "sample"));
+    // Without full gridlines, or only the table would be read from the PDF into Excel.
+    const source = Buffer.from(await WRITERS[from](SAMPLE, "sample", from === "pdf" ? DEFAULT_STYLE : undefined));
     for (const to of STYLED_FORMATS.filter((f) => f !== from)) {
       const out = await convert(from, to, source, STYLE);
       const text = (to === "pdf" ? await extractPdfText(out) : words(await READERS[to](out))).replace(/\s+/g, " ");
