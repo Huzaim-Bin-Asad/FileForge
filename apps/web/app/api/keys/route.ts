@@ -3,7 +3,7 @@ import { count, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db/client";
 import { apiKeys } from "@/lib/db/schema";
-import { getSessionUser } from "@/lib/auth/session";
+import { getSessionUser, hasLiveSession } from "@/lib/auth/session";
 import { generateApiKey, maskApiKey } from "@/lib/apiKeys";
 
 export const runtime = "nodejs";
@@ -39,7 +39,7 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   const user = await getSessionUser();
-  if (!user) {
+  if (!user || !(await hasLiveSession(user.id))) {
     return NextResponse.json({ error: "Not authenticated." }, { status: 401 });
   }
 

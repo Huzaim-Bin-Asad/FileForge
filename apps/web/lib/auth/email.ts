@@ -62,3 +62,16 @@ export async function sendEmailChangedNotice(oldEmail: string): Promise<void> {
     text: `The sign-in email for your FileForge account was changed, and this address no longer works for it.\n\nIf you didn't do this, someone else has access to your account.`,
   });
 }
+
+/** Explains why the old password stopped working. See lib/auth/linkGoogle.ts. */
+export async function sendGoogleLinkedNotice(email: string): Promise<void> {
+  await sendEmail({
+    to: email,
+    subject: "Google sign-in was connected to your FileForge account",
+    html: `
+      <p>You can now sign in to FileForge with Google. Your files are still there.</p>
+      <p>To keep the account safe, we removed its old password, two-factor login and API keys, and signed out every other device. You can set them up again in your account.</p>
+    `,
+    text: `You can now sign in to FileForge with Google. Your files are still there.\n\nTo keep the account safe, we removed its old password, two-factor login and API keys, and signed out every other device. You can set them up again in your account.`,
+  });
+}

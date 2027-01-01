@@ -135,6 +135,30 @@ export async function clearSessionCookies() {
   cookieStore.delete(REFRESH_TOKEN_COOKIE);
 }
 
+/**
+ * Whether this browser's session is still live in the database. An access
+ * token outlives a revoked session by up to 15 minutes, so check this before
+ * handing out anything that lasts longer, such as an API key.
+ */
+export async function hasLiveSession(userId: string): Promise<boolean> {
+  const cookieStore = await cookies();
+  const refreshToken = cookieStore.get(REFRESH_TOKEN_COOKIE)?.value;
+  if (!refreshToken) return false;
+  const [row] = await db
+    .select({ id: refreshTokens.id })
+    .from(refreshTokens)
+    .where(
+      and(
+        eq(refreshTokens.userId, userId),
+        eq(refreshTokens.tokenHash, hashToken(refreshToken)),
+        isNull(refreshTokens.revokedAt),
+        gt(refreshTokens.expiresAt, new Date())
+      )
+    )
+    .limit(1);
+  return Boolean(row);
+}
+
 /** Cheap check from the access-token cookie only — no DB round trip. */
 export async function getSessionUser(): Promise<SessionUser | null> {
   const cookieStore = await cookies();
