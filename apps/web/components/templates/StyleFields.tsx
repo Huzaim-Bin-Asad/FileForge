@@ -1,41 +1,27 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import HexField from "@/components/settings/HexField";
+import Checkbox from "@/components/ui/Checkbox";
+import ColorPicker from "@/components/ui/ColorPicker";
+import Dropdown, { type DropdownOption } from "@/components/ui/Dropdown";
 import Segmented from "@/components/ui/Segmented";
+import { sixDigits } from "@/lib/color";
 import { FONTS, MAX_FONT_SIZE, MIN_FONT_SIZE, STYLE_FIELDS, fontsFor, type OutputStyle, type StyledFormat } from "@/lib/converters/style";
 
-/** #abc to #aabbcc, which is the only form a color input and the converters take. */
-const sixDigits = (hex: string) => (hex.length === 4 ? `#${[...hex.slice(1)].map((c) => c + c).join("")}` : hex).toLowerCase();
-
-export function SelectField({ label, value, options, onChange }: {
+export function SelectField<T extends string>({ label, value, options, onChange }: {
   label: string;
-  value: string;
-  options: { value: string; label: string }[];
-  onChange: (value: string) => void;
+  value: T;
+  options: DropdownOption<T>[];
+  onChange: (value: T) => void;
 }) {
-  const id = useId();
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-ink">
+      <p aria-hidden="true" className="mb-1.5 text-sm font-medium text-ink">
         {label}
-      </label>
-      <div className="relative">
-        <select
-          id={id}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="min-h-11 w-full appearance-none rounded-lg border border-line-strong bg-surface-elevated pr-10 pl-3 text-base text-ink focus:outline-2 focus:outline-offset-0 focus:outline-ember-deep"
-        >
-          {options.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-        <ChevronDown className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
-      </div>
+      </p>
+      <Dropdown label={label} value={value} options={options} onChange={onChange} className="block" />
     </div>
   );
 }
@@ -47,28 +33,10 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
         {label}
       </p>
       <div className="flex items-start gap-2">
-        <input
-          type="color"
-          aria-label={`${label} picker`}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="h-10 w-11 shrink-0 cursor-pointer rounded-lg border border-line-strong bg-surface-elevated p-1"
-        />
+        <ColorPicker label={`${label} picker`} value={value} onChange={onChange} className="h-10 w-11 rounded-lg" />
         <HexField label={`${label} hex code`} value={value} onChange={(hex) => onChange(sixDigits(hex))} />
       </div>
     </div>
-  );
-}
-
-function CheckField({ label, hint, checked, onChange }: { label: string; hint?: string; checked: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2 text-[15px] text-ink">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-ember-deep" />
-      <span>
-        {label}
-        {hint ? <span className="block text-sm text-ink-muted">{hint}</span> : null}
-      </span>
-    </label>
   );
 }
 
@@ -94,94 +62,137 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 
 const option = <T extends string>(value: T, label: string) => ({ value, label });
 
-/** The controls for whatever this format can show. */
-export default function StyleFields({ format, style, onChange }: { format: StyledFormat; style: OutputStyle; onChange: (style: OutputStyle) => void }) {
+/** What headings are called where the format has its own word for them. */
+const HEADING_LABELS: Partial<Record<StyledFormat, string>> = { xlsx: "Title rows", pptx: "Slide titles", epub: "Chapter titles" };
+type Part = "text" | "page" | "tables";
+/** What matters most in each format comes first. */
+const ORDER: Record<StyledFormat, Part[]> = {
+  xlsx: ["tables", "text"],
+  docx: ["text", "page", "tables"],
+  pdf: ["text", "page", "tables"],
+  pptx: ["page", "text", "tables"],
+  html: ["page", "text", "tables"],
+  epub: ["text", "tables"],
+};
+const GRID = "grid gap-4 @md:grid-cols-2";
+
+/** The controls that suit a format, leading with what it is mostly made of. */
+export default function StyleFields({
+  format,
+  style,
+  onChange,
+  hasTables = true,
+  onTablesOpen,
+}: {
+  format: StyledFormat;
+  style: OutputStyle;
+  onChange: (style: OutputStyle) => void;
+  /** False when the file is known to have none, so there is nothing to set. */
+  hasTables?: boolean;
+  onTablesOpen?: (open: boolean) => void;
+}) {
   const has = (field: keyof OutputStyle) => STYLE_FIELDS[format].has(field);
   const set = <K extends keyof OutputStyle>(key: K) => (value: OutputStyle[K]) => onChange({ ...style, [key]: value });
   const sizes = Array.from({ length: MAX_FONT_SIZE - MIN_FONT_SIZE + 1 }, (_, i) => MIN_FONT_SIZE + i);
 
-  return (
-    <div className="space-y-5">
-      <Group title="Text">
-        <div className="grid gap-4 sm:grid-cols-2">
+  const text = (
+    <Group key="text" title="Text">
+      <div className={GRID}>
+        <SelectField
+          label="Font"
+          value={style.font}
+          onChange={set("font")}
+          options={fontsFor(format).map((key) => ({ ...option(key, format === "pdf" && key === "arial" ? "Helvetica" : FONTS[key].label), style: { fontFamily: FONTS[key].css } }))}
+        />
+        {has("fontSize") ? (
           <SelectField
-            label="Font"
-            value={style.font}
-            onChange={(font) => set("font")(font as OutputStyle["font"])}
-            options={fontsFor(format).map((key) => option(key, format === "pdf" && key === "arial" ? "Helvetica" : FONTS[key].label))}
-          />
-          {has("fontSize") ? (
-            <SelectField
-              label="Text size"
-              value={String(style.fontSize)}
-              onChange={(size) => set("fontSize")(Number(size))}
-              options={sizes.map((size) => option(String(size), `${size} pt`))}
-            />
-          ) : null}
-          <ColorField label="Headings" value={style.headingColor} onChange={set("headingColor")} />
-          <ColorField label="Text" value={style.textColor} onChange={set("textColor")} />
-          {has("background") ? <ColorField label="Background" value={style.background} onChange={set("background")} /> : null}
-        </div>
-        {has("spacing") ? (
-          <ChoiceField
-            label="Line spacing"
-            value={style.spacing}
-            onChange={set("spacing")}
-            options={[option("tight", "Tight"), option("normal", "Normal"), option("relaxed", "Relaxed")]}
+            label="Text size"
+            value={String(style.fontSize)}
+            onChange={(size) => set("fontSize")(Number(size))}
+            options={sizes.map((size) => option(String(size), `${size} pt`))}
           />
         ) : null}
-      </Group>
-
-      <Group title="Tables">
-        <div>
-          <CheckField
-            label="First row is the header"
-            hint="Turn this off if your tables start straight with data."
-            checked={style.firstRowHeader}
-            onChange={set("firstRowHeader")}
-          />
-          <CheckField label="Striped rows" checked={style.banded} onChange={set("banded")} />
-          {has("freezeHeader") ? <CheckField label="Keep the header in view when scrolling" checked={style.freezeHeader} onChange={set("freezeHeader")} /> : null}
-          {has("filters") ? <CheckField label="Add filter buttons to the header" checked={style.filters} onChange={set("filters")} /> : null}
-        </div>
+        <ColorField label={HEADING_LABELS[format] ?? "Headings"} value={style.headingColor} onChange={set("headingColor")} />
+        <ColorField label="Text" value={style.textColor} onChange={set("textColor")} />
+      </div>
+      {has("spacing") ? (
         <ChoiceField
-          label="Borders"
-          value={style.borders}
-          onChange={set("borders")}
-          options={[option("all", "All"), option("rows", "Rows"), option("none", "None")]}
+          label="Line spacing"
+          value={style.spacing}
+          onChange={set("spacing")}
+          options={[option("tight", "Tight"), option("normal", "Normal"), option("relaxed", "Relaxed")]}
         />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <ColorField label="Header fill" value={style.headerFill} onChange={set("headerFill")} />
-          <ColorField label="Header text" value={style.headerText} onChange={set("headerText")} />
-          {style.banded ? <ColorField label="Stripes" value={style.bandFill} onChange={set("bandFill")} /> : null}
-          {style.borders !== "none" ? <ColorField label="Border color" value={style.borderColor} onChange={set("borderColor")} /> : null}
-        </div>
-      </Group>
-
-      {has("margins") || has("width") ? (
-        <Group title="Page">
-          {has("pageSize") ? (
-            <ChoiceField label="Page size" value={style.pageSize} onChange={set("pageSize")} options={[option("a4", "A4"), option("letter", "US Letter")]} />
-          ) : null}
-          {has("margins") ? (
-            <ChoiceField
-              label="Margins"
-              value={style.margins}
-              onChange={set("margins")}
-              options={[option("narrow", "Narrow"), option("normal", "Normal"), option("wide", "Wide")]}
-            />
-          ) : null}
-          {has("width") ? (
-            <ChoiceField
-              label="Text width"
-              value={style.width}
-              onChange={set("width")}
-              options={[option("narrow", "Narrow"), option("medium", "Medium"), option("full", "Full")]}
-            />
-          ) : null}
-          {has("pageNumbers") ? <CheckField label="Page numbers" checked={style.pageNumbers} onChange={set("pageNumbers")} /> : null}
-        </Group>
       ) : null}
-    </div>
+    </Group>
   );
+
+  const page = (
+    <Group key="page" title={format === "pptx" ? "Slides" : "Page"}>
+      {has("background") ? <ColorField label="Background" value={style.background} onChange={set("background")} /> : null}
+      {has("pageSize") ? (
+        <ChoiceField label="Page size" value={style.pageSize} onChange={set("pageSize")} options={[option("a4", "A4"), option("letter", "US Letter")]} />
+      ) : null}
+      {has("margins") ? (
+        <ChoiceField
+          label="Margins"
+          value={style.margins}
+          onChange={set("margins")}
+          options={[option("narrow", "Narrow"), option("normal", "Normal"), option("wide", "Wide")]}
+        />
+      ) : null}
+      {has("width") ? (
+        <ChoiceField
+          label="Text width"
+          value={style.width}
+          onChange={set("width")}
+          options={[option("narrow", "Narrow"), option("medium", "Medium"), option("full", "Full")]}
+        />
+      ) : null}
+      {has("pageNumbers") ? <Checkbox label="Page numbers" checked={style.pageNumbers} onChange={set("pageNumbers")} /> : null}
+    </Group>
+  );
+
+  const tableFields = (
+    <>
+      <div>
+        <Checkbox
+          label="First row is the header"
+          hint="Turn this off if your tables start straight with data."
+          checked={style.firstRowHeader}
+          onChange={set("firstRowHeader")}
+        />
+        {has("freezeHeader") ? <Checkbox label="Keep the header in view when scrolling" checked={style.freezeHeader} onChange={set("freezeHeader")} /> : null}
+        {has("filters") ? <Checkbox label="Add filter buttons to the header" checked={style.filters} onChange={set("filters")} /> : null}
+        <Checkbox label="Striped rows" checked={style.banded} onChange={set("banded")} />
+      </div>
+      <ChoiceField
+        label="Borders"
+        value={style.borders}
+        onChange={set("borders")}
+        options={[option("all", "All"), option("rows", "Rows"), option("none", "None")]}
+      />
+      <div className={GRID}>
+        <ColorField label="Header fill" value={style.headerFill} onChange={set("headerFill")} />
+        <ColorField label="Header text" value={style.headerText} onChange={set("headerText")} />
+        {style.banded ? <ColorField label="Stripes" value={style.bandFill} onChange={set("bandFill")} /> : null}
+        {style.borders !== "none" ? <ColorField label="Border color" value={style.borderColor} onChange={set("borderColor")} /> : null}
+      </div>
+    </>
+  );
+  const tables = !hasTables ? null : format === "xlsx" ? (
+    <Group key="tables" title="Rows and columns">
+      {tableFields}
+    </Group>
+  ) : (
+    <details key="tables" className="group border-t border-line pt-2" onToggle={(e) => onTablesOpen?.(e.currentTarget.open)}>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between rounded-md font-semibold text-ink [&::-webkit-details-marker]:hidden">
+        Tables
+        <ChevronDown className="h-4 w-4 text-ink-muted group-open:rotate-180 motion-safe:transition-transform" aria-hidden="true" />
+      </summary>
+      <div className="space-y-4 pt-2">{tableFields}</div>
+    </details>
+  );
+
+  const parts = { text, page, tables };
+  return <div className="@container space-y-5">{ORDER[format].map((part) => parts[part])}</div>;
 }
