@@ -35,6 +35,14 @@ export default function PrivacyPage() {
           address to limit how many requests one visitor can make. That count is held in memory for
           a short time and isn’t written to our database.
         </p>
+        <p className="mt-3">
+          While you preview a file, your own browser keeps it and your changes, with or without an
+          account. The{" "}
+          <Link href="/cookies" className={link}>
+            cookie policy
+          </Link>{" "}
+          says what is kept and when it is cleared.
+        </p>
       </section>
 
       <section className="relative lg:min-h-60">
@@ -50,6 +58,10 @@ export default function PrivacyPage() {
           <li>
             The files you convert, their results, and details such as filename, formats, size and
             time. Failed attempts are listed too.
+          </li>
+          <li>
+            Templates you save: their name, file format, and settings such as fonts, colors and
+            margins. If you start one from a file, we read its look and don’t keep the file.
           </li>
           <li>Your collections, custom colors and API key names. The keys themselves are stored as hashes.</li>
           <li>Usage totals, such as how many files you have converted and how long they took.</li>
@@ -91,11 +103,15 @@ export default function PrivacyPage() {
           <Link href="/history" prefetch={false} className={link}>
             history
           </Link>
-          , or delete your whole account in{" "}
+          , a template from your{" "}
+          <Link href="/templates" prefetch={false} className={link}>
+            templates
+          </Link>
+          , or your whole account in{" "}
           <Link href="/profile?tab=danger" prefetch={false} className={link}>
             settings
           </Link>
-          , which removes your details, files and keys. Deactivating an account only pauses it and
+          , which removes your details, files, templates and keys. Deactivating an account only pauses it and
           deletes nothing. Copies may remain for a limited time in our providers’ logs and backups.
         </p>
       </section>
@@ -119,7 +135,7 @@ export default function PrivacyPage() {
           <Link href="/cookies" className={link}>
             cookie policy
           </Link>{" "}
-          lists every cookie. If this policy changes, we’ll update the date at the top.
+          lists every cookie and what is saved in your browser. If this policy changes, we’ll update the date at the top.
         </p>
       </section>
 

@@ -6,7 +6,7 @@ import { POLICIES_UPDATED } from "@/lib/legal";
 
 export const metadata: Metadata = {
   title: "Cookie policy | FileForge",
-  description: "Every cookie FileForge sets, what it is for and how long it lasts.",
+  description: "Every cookie FileForge sets and what it saves in your browser, what each is for and how long it lasts.",
   alternates: { canonical: "/cookies" },
 };
 
@@ -30,6 +30,15 @@ const LOCAL_STORAGE: Stored[] = [
   { name: "ff-appearance-colors", lasts: "Until you reset your colors or clear it", use: "A copy of your custom colors, so pages don’t flash the default ones first." },
 ];
 
+/** Keep in step with lib/preview/store.ts. */
+const PREVIEW_STORAGE: Stored[] = [
+  {
+    name: "fileforge-previews",
+    lasts: "Until you download",
+    use: "The file you are converting, your changes, the style you chose, and any pictures or PDFs you added.",
+  },
+];
+
 export default function CookiesPage() {
   return (
     <PolicyPage
@@ -41,7 +50,8 @@ export default function CookiesPage() {
         <h2>The short version</h2>
         <p>
           If you convert files without logging in, we don’t set any cookies. There are no
-          advertising, analytics or tracking cookies, ours or anyone else’s.
+          advertising, analytics or tracking cookies, ours or anyone else’s. While you preview a
+          file, your browser keeps a copy of it so your changes aren’t lost.
         </p>
       </section>
 
@@ -59,10 +69,23 @@ export default function CookiesPage() {
         <h2>Saved in your browser</h2>
         <ThemeWindow />
         <p className="mb-4">
-          Appearance settings use your browser’s local storage, which works like a cookie but isn’t
-          sent to us with each request. Nothing is saved there until you log in and change how the
-          app looks.
+          Some things are saved in your browser’s own storage, on your device. That works a little
+          like a cookie, but isn’t sent to us with each request.
         </p>
+        <h3 className="mb-1 font-semibold text-ink">Files you preview</h3>
+        <p className="mb-4">
+          This happens with or without an account, so you can reload the page, go back or log in
+          without losing your work.
+        </p>
+        <StoredItems items={PREVIEW_STORAGE} />
+        <p className="mt-4 mb-6">
+          If you change something after downloading, it is saved again. If you never download, it is
+          cleared the next time you open a converter after a day. A password you set for a PDF is
+          never saved. On a shared computer, download your file or clear this site’s data when you
+          finish.
+        </p>
+        <h3 className="mb-1 font-semibold text-ink">Appearance settings</h3>
+        <p className="mb-4">Nothing is saved for these until you log in and change how the app looks.</p>
         <StoredItems items={LOCAL_STORAGE} />
       </section>
 
@@ -78,7 +101,8 @@ export default function CookiesPage() {
         <h2>Turning them off</h2>
         <p>
           You can delete or block cookies in your browser’s settings. Converting without an account
-          will still work, but you won’t be able to log in. For everything else we store, read the{" "}
+          will still work if you block only cookies, but you won’t be able to log in. If you block
+          all site storage, the preview can’t open. For everything else we store, read the{" "}
           <Link href="/privacy" className={link}>
             privacy policy
           </Link>
