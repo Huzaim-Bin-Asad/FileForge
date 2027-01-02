@@ -115,10 +115,10 @@ export interface EpubChapter {
   body: string;
 }
 
-function buildEpubXhtml(chapter: EpubChapter): string {
+function buildEpubXhtml(chapter: EpubChapter, styled: boolean): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml">
-<head><title>${escapeHtml(chapter.title)}</title></head>
+<head><title>${escapeHtml(chapter.title)}</title>${styled ? '<link rel="stylesheet" type="text/css" href="style.css"/>' : ""}</head>
 <body>
   <h1>${escapeHtml(chapter.title)}</h1>
 ${chapter.body}
@@ -127,7 +127,7 @@ ${chapter.body}
 `;
 }
 
-export async function buildEpubBuffer(chapters: EpubChapter[], title = "Converted document"): Promise<Buffer> {
+export async function buildEpubBuffer(chapters: EpubChapter[], title = "Converted document", css?: string): Promise<Buffer> {
   const zip = new JSZip();
   const bookId = `urn:uuid:${randomUUID()}`;
   const modified = new Date().toISOString().replace(/\.\d+Z$/, "Z");
@@ -165,7 +165,7 @@ export async function buildEpubBuffer(chapters: EpubChapter[], title = "Converte
   </metadata>
   <manifest>
     <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
-${manifestItems}
+${css ? '    <item id="css" href="style.css" media-type="text/css"/>\n' : ""}${manifestItems}
   </manifest>
   <spine>
 ${spineItems}
@@ -196,8 +196,9 @@ ${navItems}
   );
 
   chapters.forEach((chapter, i) => {
-    zip.file(`OEBPS/chapter${i + 1}.xhtml`, buildEpubXhtml(chapter));
+    zip.file(`OEBPS/chapter${i + 1}.xhtml`, buildEpubXhtml(chapter, Boolean(css)));
   });
+  if (css) zip.file("OEBPS/style.css", css);
 
   return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
 }

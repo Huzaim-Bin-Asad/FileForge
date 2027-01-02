@@ -8,9 +8,12 @@ import Button from "@/components/ui/Button";
 import FileDropzone, { SelectedFile } from "@/components/convert/FileDropzone";
 import SuccessMark from "@/components/convert/SuccessMark";
 import TargetPicker from "@/components/convert/TargetPicker";
+import StylePicker from "@/components/templates/StylePicker";
+import { useStyleChoice } from "@/components/templates/useStyleChoice";
 import { useFileChoice } from "@/components/convert/useFileChoice";
 import { requestConversion, saveBlob } from "@/lib/convert/client";
 import { formatBytes } from "@/lib/dashboard/stats";
+import type { Template } from "@/lib/templates";
 import { FORMAT_NAMES } from "@/lib/tools";
 
 type Phase =
@@ -24,13 +27,16 @@ export default function QuickConvert({
   from,
   to,
   signedIn,
+  templates = [],
 }: {
   /** On a tool page, the direction to preset. Any other supported file still works. */
   from?: string;
   to?: string;
   signedIn: boolean;
+  templates?: Template[];
 }) {
   const { file, select, targets, target, setTarget, problem } = useFileChoice(to);
+  const { choice, setChoice } = useStyleChoice(target?.targetExt);
   const [phase, setPhase] = useState<Phase>({ name: "choose" });
   const doneRef = useRef<HTMLHeadingElement>(null);
 
@@ -47,7 +53,7 @@ export default function QuickConvert({
   async function convert() {
     if (!file || !target || problem) return;
     setPhase({ name: "working" });
-    const result = await requestConversion({ file, type: target.type });
+    const result = await requestConversion({ file, type: target.type, style: choice });
     if (!result.ok) {
       setPhase({ name: "failed", message: result.message });
       return;
@@ -129,6 +135,16 @@ export default function QuickConvert({
           ) : (
             <>
               <TargetPicker targets={targets} value={target} onChange={setTarget} disabled={working} />
+              {target ? (
+                <StylePicker
+                  format={target.targetExt}
+                  choice={choice}
+                  onChange={setChoice}
+                  templates={templates}
+                  signedIn={signedIn}
+                  disabled={working}
+                />
+              ) : null}
               {phase.name === "failed" ? <Alert>{phase.message}</Alert> : null}
               <Button size="lg" onClick={convert} loading={working} disabled={!target}>
                 {working

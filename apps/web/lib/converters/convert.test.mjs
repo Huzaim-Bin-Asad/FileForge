@@ -1,22 +1,7 @@
 // Every pair of formats, both ways, on a small document. No database or network needed.
 import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
 import { test } from "node:test";
-
-// The app's imports leave out ".ts", which Next resolves and Node doesn't. Node
-// also can't see the named exports of these CommonJS packages, so list them.
-const NAMED = { "pdf-lib": "PDFDocument, StandardFonts, rgb" };
-registerHooks({
-  resolve(specifier, context, next) {
-    if (NAMED[specifier]) {
-      const { url } = next(specifier, context);
-      const code = `import m from ${JSON.stringify(url)}; export const { ${NAMED[specifier]} } = m;`;
-      return { url: `data:text/javascript,${encodeURIComponent(code)}`, shortCircuit: true };
-    }
-    const ours = !context.parentURL?.includes("/node_modules/") && /^\.\.?\/[^.]+$/.test(specifier);
-    return next(ours ? `${specifier}.ts` : specifier, context);
-  },
-});
+import "./testHooks.mjs";
 
 const { convertFile } = await import("./registry.ts");
 const { CONVERSION_PAIRS, getTargetsForExtension } = await import("./catalog.ts");

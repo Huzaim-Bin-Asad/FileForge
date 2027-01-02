@@ -75,7 +75,7 @@ const WINANSI_FALLBACKS: Record<string, string> = {
  * "é" but no loose accent. Characters that were never visible (byte-order
  * marks, zero-width joins, leftover accents) are dropped.
  */
-function toEncodable(text: string, supported: Set<number>): string {
+export function toEncodable(text: string, supported: Set<number>): string {
   let out = "";
   for (const char of text.normalize("NFC")) {
     const fallback = WINANSI_FALLBACKS[char];

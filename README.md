@@ -19,6 +19,12 @@ Drop in a file, pick a target format, and get a converted copy back. Conversions
 
 Files can be up to 4 MB. Text and basic structure carry over; page layout, images and scanned pages do not. Each converter's page under `/tools` says what to expect.
 
+## Styles and templates
+
+Excel, Word, PDF, PowerPoint, HTML and EPUB output can be styled: fonts, colors, tables and page setup. Anyone can use a ready-made style. Customizing one, saving templates, and copying the look of an existing Excel, Word or PowerPoint file need an account. Markdown and text have no styling, and the public API always returns plain output.
+
+The settings and ready-made styles are in `apps/web/lib/converters/style.ts`. Saved templates need the `templates` table, so run `pnpm db:migrate` in `apps/web` before deploying.
+
 ## Project structure
 
 This is a [Turborepo](https://turborepo.dev/) monorepo managed with pnpm workspaces.

@@ -9,6 +9,7 @@ import {
   isSessionId,
   listSessions,
 } from "@/lib/convertSessions";
+import { listTemplatesOrNone } from "@/lib/templates";
 import ConvertPanel, { type ServerAttempt } from "@/components/convert/ConvertPanel";
 import SessionList from "@/components/convert/SessionList";
 import Card, { CardHeader } from "@/components/ui/Card";
@@ -34,7 +35,7 @@ export default async function ConvertSessionPage({ params }: Params) {
   const owner = await getSessionOwner(sessionId);
   if (owner && owner !== user.id) notFound();
 
-  const [userCollections, recent, attempts, otherSessions] = await Promise.all([
+  const [userCollections, recent, attempts, otherSessions, templates] = await Promise.all([
         db
           .select({ id: collections.id, name: collections.name })
           .from(collections)
@@ -55,6 +56,7 @@ export default async function ConvertSessionPage({ params }: Params) {
           .limit(5),
     owner ? getSessionAttempts(user.id, sessionId) : [],
     listSessions(user.id, { limit: 5, excludeId: sessionId }),
+    listTemplatesOrNone(user.id),
   ]);
 
   const serverAttempts: ServerAttempt[] = attempts.map((a) => {
@@ -86,6 +88,7 @@ export default async function ConvertSessionPage({ params }: Params) {
           sessionId={sessionId}
           serverAttempts={serverAttempts}
           collections={userCollections}
+          templates={templates}
         />
 
         {recent.length > 0 || otherSessions.length > 0 ? (
