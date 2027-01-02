@@ -1,6 +1,8 @@
 import { CONVERSION_PAIRS, normalizeExtension } from "./catalog";
 import { ConversionError } from "./errors";
 import { toPreview, type PreviewSection, type SectionEdit } from "./edits";
+import type { ImageFile } from "./document";
+import type { ReadyExtras } from "./extras";
 import { fitStyle, isStyledFormat, type OutputStyle } from "./style";
 import type { ConversionResult, ConvertedFile } from "./types";
 import {
@@ -125,6 +127,9 @@ function direction(conversionType: string, sourceFormat: string) {
   return { from, to };
 }
 
+/** What the file turns into, such as "pdf". Throws when the pair doesn't fit the file. */
+export const targetFormat = (conversionType: string, filename: string) => direction(conversionType, resolveConversionHandler(conversionType, filename).sourceFormat).to;
+
 /** What `convertFile` would put in the file, for showing and editing first. */
 export async function previewFile(conversionType: string, buffer: Buffer, filename: string): Promise<PreviewSection[]> {
   const { sourceFormat } = resolveConversionHandler(conversionType, filename);
@@ -139,19 +144,24 @@ export async function convertFile(
   {
     style,
     edits,
+    images,
+    extras,
   }: {
     /** Ignored for text and Markdown, which have no styling. */
     style?: OutputStyle | null;
     /** Changes made in the preview. An empty list still means "as previewed". */
     edits?: SectionEdit[] | null;
+    /** Pictures the edits put in, by id. */
+    images?: ReadonlyMap<string, ImageFile>;
+    extras?: ReadyExtras | null;
   } = {}
 ): Promise<ConvertedFile> {
   const { handler, sourceFormat } = resolveConversionHandler(conversionType, filename);
   const { from, to } = direction(conversionType, sourceFormat);
   const look = style && isStyledFormat(to) ? fitStyle(style, to) : undefined;
   const result =
-    look || edits
-      ? await convertDocument(buffer, filename, from, to, { style: look, edits: edits ?? undefined })
+    look || edits || extras
+      ? await convertDocument(buffer, filename, from, to, { style: look, edits: edits ?? (extras ? [] : undefined), images, extras: extras ?? undefined })
       : await handler(buffer, filename);
 
   return {

@@ -1,4 +1,4 @@
-import type { Block, Run, Section } from "./document";
+import type { Align, Block, Run, Section } from "./document";
 
 /**
  * What the browser shows before a file is made, and what it sends back. Only
@@ -18,19 +18,35 @@ export interface PreviewSection {
 
 export interface TableEdit {
   type: "table";
-  /** Which original block this is a changed version of. */
-  of: number;
+  /** Which original block this is a changed version of. Null for a new table. */
+  of: number | null;
+  /** Each column's original index, or null for a new one. Left out when they are as they were. */
+  columns?: (number | null)[];
+  /** For a new table, whether its first row is headings. */
+  header?: boolean;
   /** An original row by its index, or a new or changed one. */
   rows: (number | string[])[];
   /** How many original rows the browser had. Later ones are kept as they are. */
   seen: number;
 }
+export interface ImageEdit {
+  type: "image";
+  /** The id it is sent with. */
+  image: string;
+  width: number;
+  align: Align;
+  alt: string;
+  caption: string;
+}
 export type BlockEdit =
   /** An original block by its index. Leaving one out removes it. */
   | number
-  | { type: "heading"; level: number; runs: Run[] }
-  | { type: "paragraph"; runs: Run[]; pre?: boolean }
-  | { type: "item"; ordered: boolean; index: number; depth: number; runs: Run[] }
+  | { type: "heading"; level: number; runs: Run[]; align?: Align }
+  | { type: "paragraph"; runs: Run[]; pre?: boolean; align?: Align; quote?: boolean }
+  | { type: "item"; ordered: boolean; index: number; depth: number; runs: Run[]; checked?: boolean }
+  | { type: "rule" }
+  | { type: "break" }
+  | ImageEdit
   | TableEdit;
 
 /** Sections that aren't listed stay as they are. */
@@ -55,7 +71,7 @@ export function toPreview(sections: Section[], budget = MAX_PREVIEW): PreviewSec
     for (const block of blocks) {
       if (left <= 0) break;
       if (block.type !== "table") {
-        left -= OVERHEAD + block.runs.reduce((n, run) => n + run.text.length + OVERHEAD, 0);
+        left -= OVERHEAD + ("runs" in block ? block.runs : []).reduce((n, run) => n + run.text.length + OVERHEAD, 0);
         shown.push(block);
         continue;
       }

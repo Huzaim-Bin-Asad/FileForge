@@ -1,9 +1,18 @@
 import {
+  AlignmentType,
+  Bookmark,
   BorderStyle,
   Document,
   ExternalHyperlink,
+  Footer,
+  Header,
   HeadingLevel,
+  ImageRun,
+  InternalHyperlink,
   Packer,
+  PageBreak,
+  PageNumber,
+  PageOrientation,
   Paragraph,
   ShadingType,
   Table,
@@ -14,10 +23,12 @@ import {
 } from "docx";
 import ExcelJS from "exceljs";
 import PptxGenJS from "pptxgenjs";
-import { type Block, type Run, type Section, plainText } from "./document";
+import { type Align, type Block, type ImageFile, type Run, type Section, plainText, runsOf } from "./document";
 import { buildEpubBuffer, type EpubChapter } from "./epub";
 import { ConversionError } from "./errors";
+import type { ReadyExtras } from "./extras";
 import { escapeHtml } from "./html";
+import { sameLook } from "../runs";
 import { writePdf } from "./pdfWriter";
 import {
   FONTS,
@@ -31,7 +42,10 @@ import {
   type OutputStyle,
 } from "./style";
 
-const bullet = (block: Extract<Block, { type: "item" }>, mark = "-") => (block.ordered ? `${block.index}.` : mark);
+const bullet = (block: Extract<Block, { type: "item" }>, mark = "-", boxes: [string, string] = ["☐", "☑"]) =>
+  block.checked !== undefined ? boxes[block.checked ? 1 : 0] : block.ordered ? `${block.index}.` : mark;
+const BOXES: [string, string] = ["[ ]", "[x]"];
+const base64 = (file: ImageFile) => `data:image/${file.format === "png" ? "png" : "jpeg"};base64,${Buffer.from(file.data).toString("base64")}`;
 
 /** The document as one stream, with section titles as headings. */
 function flow(sections: Section[]): Block[] {
@@ -61,10 +75,11 @@ function tableToText(rows: string[][]): string {
 }
 
 function writeTxt(sections: Section[]): Buffer {
-  const text = joinBlocks(flow(sections), (block) => {
+  const text = joinBlocks(flow(sections).filter((b) => b.type !== "break"), (block) => {
     if (block.type === "table") return tableToText(block.rows);
-    const body = plainText(block.runs);
-    return block.type === "item" ? `${"  ".repeat(block.depth)}${bullet(block)} ${body}` : body;
+    if (block.type === "rule") return "-".repeat(40);
+    const body = plainText(runsOf(block));
+    return block.type === "item" ? `${"  ".repeat(block.depth)}${bullet(block, "-", BOXES)} ${body}` : body;
   });
   return Buffer.from(text, "utf-8");
 }
@@ -76,8 +91,8 @@ const escapeMarkdown = (text: string) =>
 /** Marks that only mean something at the start of a line. */
 const escapeLineStart = (line: string) => line.replace(/^(#{1,6} |[-+] |>|=+$|-+$|~{3})/, "\\$1").replace(/^(\d+)([.)] )/, "$1\\$2");
 
-function runToMarkdown({ text, bold, italic, href }: Run): string {
-  const mark = `${bold ? "**" : ""}${italic ? "*" : ""}`;
+function runToMarkdown({ text, bold, italic, strike, href }: Run): string {
+  const mark = `${strike ? "~~" : ""}${bold ? "**" : ""}${italic ? "*" : ""}`;
   // Marks have to touch the words they style, and can't cross a line break.
   const styled = text
     .split("\n")
@@ -95,13 +110,13 @@ function runsToMarkdown(runs: Run[], indent = ""): string {
 }
 
 function writeMd(sections: Section[]): Buffer {
-  const markdown = joinBlocks(flow(sections), (block) => {
+  const markdown = joinBlocks(flow(sections).filter((b) => b.type !== "break"), (block) => {
     switch (block.type) {
       case "heading":
         return `${"#".repeat(block.level)} ${block.runs.map(runToMarkdown).join("").replace(/\n/g, " ")}`;
       case "item": {
         const indent = "    ".repeat(block.depth);
-        return `${indent}${bullet(block)} ${runsToMarkdown(block.runs, `${indent}    `)}`;
+        return `${indent}${block.checked === undefined ? bullet(block) : `- ${BOXES[block.checked ? 1 : 0]}`} ${runsToMarkdown(block.runs, `${indent}    `)}`;
       }
       case "table": {
         const [head, ...rest] = block.rows.map(
@@ -110,11 +125,17 @@ function writeMd(sections: Section[]): Buffer {
         return [head, `| ${block.rows[0]!.map(() => "---").join(" | ")} |`, ...rest].join("\n");
       }
       case "paragraph": {
+        if (block.quote) return runsToMarkdown(block.runs).split("\n").map((line) => `> ${line}`).join("\n");
         if (!block.pre) return runsToMarkdown(block.runs);
         const code = plainText(block.runs);
         const fence = "`".repeat(Math.max(3, ...[...code.matchAll(/`+/g)].map((m) => m[0].length + 1)));
         return `${fence}\n${code}\n${fence}`;
       }
+      case "rule":
+        return "---";
+      case "image":
+      case "break":
+        return runsToMarkdown(runsOf(block));
     }
   });
   return Buffer.from(markdown, "utf-8");
@@ -124,17 +145,22 @@ function writeMd(sections: Section[]): Buffer {
 
 function runsToHtml(runs: Run[]): string {
   return runs
-    .map(({ text, bold, italic, href }) => {
+    .map(({ text, bold, italic, underline, strike, color, highlight, size, href }) => {
       let html = escapeHtml(text).replace(/\n/g, "<br/>");
       if (italic) html = `<em>${html}</em>`;
       if (bold) html = `<strong>${html}</strong>`;
+      if (strike) html = `<s>${html}</s>`;
+      if (underline) html = `<u>${html}</u>`;
+      const css = [color && `color: ${color}`, highlight && `background-color: ${highlight}`, size && `font-size: ${size}em`].filter(Boolean).join("; ");
+      if (css) html = `<span style="${css}">${html}</span>`;
       return href ? `<a href="${escapeHtml(href)}">${html}</a>` : html;
     })
     .join("");
 }
 
 /** Well-formed as XHTML too, which EPUB requires. */
-function blocksToHtml(blocks: Block[]): string {
+function blocksToHtml(blocks: Block[], { src = base64, idFor }: { src?: (file: ImageFile) => string; /** Names headings so a list of contents can lead to them. */ idFor?: (heading: Block) => string } = {}): string {
+  const aligned = (align?: Align) => (align && align !== "left" ? ` style="text-align: ${align}"` : "");
   let html = "";
   /** The lists still open, outermost first. */
   const open: string[] = [];
@@ -153,19 +179,27 @@ function blocksToHtml(blocks: Block[]): string {
         html += block.ordered && block.index !== 1 ? `<ol start="${block.index}">\n` : `<${list}>\n`;
         open.push(list);
       }
-      html += `<li>${runsToHtml(block.runs)}`;
+      html += `<li${block.checked === undefined ? "" : ' style="list-style: none"'}>${block.checked === undefined ? "" : `${bullet(block)} `}${runsToHtml(block.runs)}`;
       continue;
     }
     closeTo(0);
-    if (block.type === "heading") html += `<h${block.level}>${runsToHtml(block.runs)}</h${block.level}>\n`;
+    if (block.type === "heading") html += `<h${block.level}${idFor ? ` id="${idFor(block)}"` : ""}${aligned(block.align)}>${runsToHtml(block.runs)}</h${block.level}>\n`;
     else if (block.type === "table") {
       const rows = block.rows.map((row, i) => {
         const tag = block.header && i === 0 ? "th" : "td";
         return `<tr>${row.map((cell) => `<${tag}>${escapeHtml(cell).replace(/\n/g, "<br/>")}</${tag}>`).join("")}</tr>`;
       });
       html += `<table>\n${rows.join("\n")}\n</table>\n`;
-    } else if (block.pre) html += `<pre>${escapeHtml(plainText(block.runs))}</pre>\n`;
-    else html += `<p>${runsToHtml(block.runs)}</p>\n`;
+    } else if (block.type === "image") {
+      const margin = { left: "0 auto 0 0", center: "0 auto", right: "0 0 0 auto" }[block.align];
+      html += `<figure style="margin: 1em 0; text-align: ${block.align}"><img src="${src(block.file)}" alt="${escapeHtml(block.alt || block.caption)}" style="display: block; width: ${block.width}%; height: auto; margin: ${margin}"/>${
+        block.caption ? `<figcaption style="font-style: italic; font-size: 0.9em; margin-top: 0.4em">${escapeHtml(block.caption).replace(/\n/g, "<br/>")}</figcaption>` : ""
+      }</figure>\n`;
+    } else if (block.type === "rule") html += "<hr/>\n";
+    else if (block.type === "break") html += '<div style="break-before: page"></div>\n';
+    else if (block.quote) html += `<blockquote${aligned(block.align)}><p>${runsToHtml(block.runs)}</p></blockquote>\n`;
+    else if (block.pre) html += `<pre>${escapeHtml(plainText(block.runs))}</pre>\n`;
+    else html += `<p${aligned(block.align)}>${runsToHtml(block.runs)}</p>\n`;
   }
   closeTo(0);
   return html;
@@ -173,7 +207,20 @@ function blocksToHtml(blocks: Block[]): string {
 
 const PLAIN_CSS = "table { border-collapse: collapse } td, th { border: 1px solid #999; padding: 4px 8px; text-align: left }";
 
-function writeHtml(sections: Section[], name: string, style?: OutputStyle): Buffer {
+function writeHtml(sections: Section[], name: string, style?: OutputStyle, { cover, contents }: ReadyExtras = {}): Buffer {
+  const blocks = flow(sections);
+  const headings = blocks.filter((b) => b.type === "heading");
+  const idFor = (heading: Block) => `part-${headings.indexOf(heading as (typeof headings)[number]) + 1}`;
+  const line = (text: string, css: string) => (text ? `<p style="margin: 0.3em 0; ${css}">${escapeHtml(text)}</p>\n` : "");
+  const top = cover
+    ? `<header style="padding: 4rem 0 3rem">\n${cover.title ? `<h1 style="font-size: 2.6em; margin: 0">${escapeHtml(cover.title)}</h1>\n` : ""}${line(cover.subtitle, "font-size: 1.3em")}${line(cover.author, "font-weight: bold; margin-top: 1.5em")}${line(cover.date, "")}</header>\n`
+    : "";
+  const list =
+    contents && headings.length
+      ? `<nav aria-label="Contents">\n<h2>Contents</h2>\n<ul style="list-style: none; padding: 0">\n${headings
+          .map((h) => `<li style="margin: 0.3em 0 0.3em ${(h.level - 1) * 1.2}em"><a href="#${idFor(h)}">${escapeHtml(plainText(h.runs))}</a></li>`)
+          .join("\n")}\n</ul>\n</nav>\n`
+      : "";
   return Buffer.from(
     `<!doctype html>
 <html>
@@ -184,7 +231,7 @@ function writeHtml(sections: Section[], name: string, style?: OutputStyle): Buff
 <style>${style ? styleToCss(style, "html") : PLAIN_CSS}</style>
 </head>
 <body>
-${blocksToHtml(flow(sections))}</body>
+${top}${list}${blocksToHtml(blocks, list ? { idFor } : {})}</body>
 </html>
 `,
     "utf-8"
@@ -206,10 +253,16 @@ function toChapters(blocks: Block[], name: string): Section[] {
 
 function writeEpub(sections: Section[], name: string, style?: OutputStyle): Promise<Buffer> {
   const chapters = sections.length === 1 && !sections[0]!.title ? toChapters(sections[0]!.blocks, name) : sections;
+  const images: ImageFile[] = [];
+  const src = (file: ImageFile) => {
+    if (!images.includes(file)) images.push(file);
+    return `image${images.indexOf(file) + 1}.${file.format}`;
+  };
   return buildEpubBuffer(
-    chapters.map(({ title, blocks }, i): EpubChapter => ({ title: title || `Chapter ${i + 1}`, body: blocksToHtml(blocks) })),
+    chapters.map(({ title, blocks }, i): EpubChapter => ({ title: title || `Chapter ${i + 1}`, body: blocksToHtml(blocks, { src }) })),
     name,
-    style && styleToCss(style, "epub")
+    style && styleToCss(style, "epub"),
+    images
   );
 }
 
@@ -234,14 +287,29 @@ function columnWidths(rows: string[][], page: number): number[] {
   return weights.map((w) => Math.floor((w / total) * page));
 }
 
-function wordRuns(runs: Run[], font?: string) {
-  return runs.map(({ text, bold, italic, href }) => {
+/** `base` is the size of the text around it in points, for runs that are larger or smaller. */
+function wordRuns(runs: Run[], base: number, font?: string) {
+  return runs.map(({ text, bold, italic, underline, strike, color, highlight, size, href }) => {
     const pieces = text.split("\n").map(
       (piece, i) =>
-        new TextRun({ text: piece, bold, italics: italic, font, break: i > 0 ? 1 : undefined, style: href ? "Hyperlink" : undefined })
+        new TextRun({
+          text: piece, bold, italics: italic, strike, font,
+          underline: underline ? {} : undefined,
+          color: color && bare(color),
+          shading: highlight ? { type: ShadingType.CLEAR, color: "auto", fill: bare(highlight) } : undefined,
+          size: size && Math.round(base * size * 2),
+          break: i > 0 ? 1 : undefined,
+          style: href ? "Hyperlink" : undefined,
+        })
     );
     return href ? [new ExternalHyperlink({ link: href, children: pieces })] : pieces;
   }).flat();
+}
+
+const WORD_ALIGN = { left: AlignmentType.LEFT, center: AlignmentType.CENTER, right: AlignmentType.RIGHT };
+
+function wordImage(file: ImageFile, alt: string, width: number, height: number) {
+  return new ImageRun({ type: file.format, data: Buffer.from(file.data), transformation: { width: Math.round(width), height: Math.round(height) }, altText: { name: alt || "Picture", title: alt, description: alt } });
 }
 
 /** Document-wide fonts, colors and page setup. Sizes are in half points, lengths in twentieths of a point. */
@@ -277,9 +345,39 @@ function wordSetup(style: OutputStyle) {
   };
 }
 
-function writeDocx(sections: Section[], name: string, style?: OutputStyle): Promise<Buffer> {
+/** The page on its side, and what repeats at its top and bottom. */
+function wordPage(extras: ReadyExtras, page: ReturnType<typeof wordSetup>["page"] | undefined) {
+  const { landscape, header, footer, logo, cover, pageNumbers = "none" } = extras;
+  const size = page?.size ?? { width: 11906, height: 16838 };
+  const top: (TextRun | ImageRun)[] = header ? [new TextRun({ text: header, size: 17 })] : [];
+  const line = (children: (TextRun | ImageRun)[], align: Align) => new Paragraph({ alignment: WORD_ALIGN[align], children });
+  const picture = logo && Math.min(120 / logo.width, 32 / logo.height);
+  const number = new TextRun({ size: 17, children: [PageNumber.CURRENT, " / ", PageNumber.TOTAL_PAGES] });
+  return {
+    properties: {
+      // Word leaves the first page's header and footer empty.
+      titlePage: !!cover,
+      page: { ...page, size: { ...size, orientation: landscape ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT } },
+    },
+    headers: { default: new Header({ children: [...(logo ? [line([wordImage(logo, "Logo", logo.width * picture!, logo.height * picture!)], "right")] : []), ...(top.length ? [line(top, "left")] : [])] }) },
+    footers: { default: new Footer({ children: [...(footer ? [line([new TextRun({ text: footer, size: 17 })], "left")] : []), ...(pageNumbers === "none" ? [] : [line([number], pageNumbers)])] }) },
+  };
+}
+
+function writeDocx(sections: Section[], name: string, style?: OutputStyle, extras: ReadyExtras = {}): Promise<Buffer> {
   const setup = style && wordSetup(style);
-  const textWidth = setup?.textWidth ?? PAGE_TWIPS;
+  const { cover, contents, landscape } = extras;
+  const isPlain = !setup && !Object.values(extras).some(Boolean);
+  const textWidth = (setup?.textWidth ?? PAGE_TWIPS) + (landscape ? (setup ? setup.page.size.height - setup.page.size.width : 4932) : 0);
+  const pageHeight = landscape ? (setup?.page.size.width ?? 11906) : (setup?.page.size.height ?? 16838);
+  const baseSize = style?.fontSize ?? 10;
+  const headings: { level: number; text: string }[] = [];
+  const headingRuns = (level: number, runs: Run[]) => {
+    const inside = wordRuns(runs, baseSize * HEADING_SCALE[level - 1]!);
+    if (!contents) return inside;
+    headings.push({ level, text: plainText(runs).replace(/\s+/g, " ") });
+    return [new Bookmark({ id: `part${headings.length}`, children: inside })];
+  };
   const border = { style: BorderStyle.SINGLE, size: 4, color: style ? bare(style.borderColor) : "999999" };
   const none = { style: BorderStyle.NONE, size: 0, color: "auto" };
   const rowLine = style?.borders === "none" ? none : border;
@@ -290,22 +388,22 @@ function writeDocx(sections: Section[], name: string, style?: OutputStyle): Prom
   };
   const children = sections.flatMap(({ title, blocks }, s) => {
     const titled = title
-      ? [new Paragraph({ heading: HEADINGS[0], pageBreakBefore: s > 0, children: [new TextRun(title)] })]
+      ? [new Paragraph({ heading: HEADINGS[0], pageBreakBefore: s > 0, children: headingRuns(1, [{ text: title }]) })]
       : [];
     return [
       ...titled,
       ...blocks.flatMap((block): (Paragraph | Table)[] => {
         switch (block.type) {
           case "heading":
-            return [new Paragraph({ heading: HEADINGS[block.level - 1], children: wordRuns(block.runs) })];
+            return [new Paragraph({ heading: HEADINGS[block.level - 1], alignment: block.align && WORD_ALIGN[block.align], children: headingRuns(block.level, block.runs) })];
           case "item":
             return [
-              block.ordered
+              block.ordered || block.checked !== undefined
                 ? new Paragraph({
                     indent: { left: 720 * (block.depth + 1), hanging: 360 },
-                    children: [new TextRun(`${block.index}. `), ...wordRuns(block.runs)],
+                    children: [new TextRun(`${bullet(block)} `), ...wordRuns(block.runs, baseSize)],
                   })
-                : new Paragraph({ bullet: { level: Math.min(block.depth, 8) }, children: wordRuns(block.runs) }),
+                : new Paragraph({ bullet: { level: Math.min(block.depth, 8) }, children: wordRuns(block.runs, baseSize) }),
             ];
           case "table": {
             const widths = columnWidths(block.rows, textWidth);
@@ -337,18 +435,64 @@ function writeDocx(sections: Section[], name: string, style?: OutputStyle): Prom
             ];
           }
           case "paragraph":
-            return [new Paragraph({ spacing: { after: 120 }, children: wordRuns(block.runs, block.pre ? "Courier New" : undefined) })];
+            return [
+              new Paragraph({
+                spacing: { after: 120 },
+                alignment: block.align && WORD_ALIGN[block.align],
+                ...(block.quote && { indent: { left: 360 }, border: { left: { style: BorderStyle.SINGLE, size: 18, space: 10, color: border.color } } }),
+                children: wordRuns(block.runs, baseSize, block.pre ? "Courier New" : undefined),
+              }),
+            ];
+          case "image": {
+            const { file, alt, caption } = block;
+            // Pictures are measured in 96ths of an inch, and have to leave room for their caption.
+            const scale = Math.min(((textWidth / 15) * block.width) / 100 / file.width, (pageHeight / 15) * 0.7 / file.height);
+            const alignment = WORD_ALIGN[block.align];
+            return [
+              new Paragraph({ alignment, keepNext: !!caption, spacing: { after: caption ? 60 : 160 }, children: [wordImage(file, alt || caption, file.width * scale, file.height * scale)] }),
+              ...(caption ? [new Paragraph({ alignment, spacing: { after: 160 }, children: wordRuns([{ text: caption, italic: true, size: 0.9 }], baseSize) })] : []),
+            ];
+          }
+          case "rule":
+            return [new Paragraph({ spacing: { after: 160 }, border: { bottom: { style: BorderStyle.SINGLE, size: 6, space: 1, color: border.color } } })];
+          case "break":
+            return [new Paragraph({ children: [new PageBreak()] })];
         }
       }),
     ];
   });
-  return Packer.toBuffer(new Document({ title: name, styles: setup?.styles, sections: [{ properties: setup && { page: setup.page }, children }] }));
+  if (isPlain) return Packer.toBuffer(new Document({ title: name, sections: [{ children }] }));
+  const front: Paragraph[] = [];
+  const endPage = () => front.push(new Paragraph({ children: [new PageBreak()] }));
+  if (cover) {
+    const write = (text: string, size: number, bold = false, before = 0) => {
+      if (text) front.push(new Paragraph({ spacing: { before, after: 160 }, children: [new TextRun({ text, bold, size: Math.round(baseSize * size * 2), color: style && size > 2 ? bare(style.headingColor) : undefined })] }));
+    };
+    write(cover.title, 3, true, 3600);
+    write(cover.subtitle, 1.5);
+    write(cover.author, 1.15, true, 600);
+    write(cover.date, 1);
+    endPage();
+  }
+  if (contents && headings.length) {
+    // Written out instead of left for Word to fill in, which it only does after asking.
+    front.push(new Paragraph({ spacing: { after: 200 }, children: [new TextRun({ text: "Contents", bold: true, size: Math.round(baseSize * HEADING_SCALE[0]! * 2), color: style && bare(style.headingColor) })] }));
+    headings.forEach(({ level, text }, i) =>
+      front.push(new Paragraph({ indent: { left: (level - 1) * 360 }, spacing: { after: 80 }, children: [new InternalHyperlink({ anchor: `part${i + 1}`, children: [new TextRun({ text, style: "Hyperlink" })] })] }))
+    );
+    endPage();
+  }
+  return Packer.toBuffer(new Document({ title: name, styles: setup?.styles, sections: [{ ...wordPage(extras, setup?.page), children: [...front, ...children] }] }));
 }
 
 /* ---------- Excel ---------- */
 
 const MAX_CELL_TEXT = 32_767;
 const MAX_SHEET_ROWS = 1_048_576;
+/** In characters. Longer text wraps instead of being cut off by the next column. */
+const MAX_COLUMN = 60;
+/** For a sheet that only holds text, which reads best as one wide column. */
+const TEXT_COLUMN = 100;
 
 /** Real numbers can be summed. Codes with leading zeros and IDs too long to be exact stay text. */
 const isNumber = (text: string) => text.length <= 16 && /^-?(0|[1-9]\d*)(\.\d+)?$/.test(text);
@@ -391,7 +535,7 @@ function cellStyles(style: OutputStyle) {
         ...(fill && { fill: { type: "pattern" as const, pattern: "solid" as const, fgColor: argb(fill) } }),
         ...(inTable && style.borders === "all" && { border: { top: line, bottom: line, left: line, right: line } }),
         ...(inTable && style.borders === "rows" && { border: { bottom: line } }),
-        ...(inTable && { alignment: { vertical: "top" as const, wrapText } }),
+        ...((inTable || wrapText) && { alignment: { vertical: "top" as const, wrapText } }),
         ...(numFmt && { numFmt }),
       };
       made.set(key, look);
@@ -409,10 +553,12 @@ async function writeXlsx(sections: Section[], _name?: string, style?: OutputStyl
   for (const { title, blocks } of sections) {
     const sheet = workbook.addWorksheet(nameSheet(title ?? "Sheet1"));
     const widths: number[] = [];
+    const hasTable = blocks.some((b) => b.type === "table");
+    let longest = 0;
     const addRow = (cells: string[], bold = false, kind: RowKind = "text") => {
       if (sheet.rowCount >= MAX_SHEET_ROWS) throw new ConversionError("This file has more rows than an Excel sheet can hold.", 422);
       const row = sheet.addRow(cells.map((cell) => (isNumber(cell) ? Number(cell) : cell.slice(0, MAX_CELL_TEXT))));
-      const wrap = cells.length > 1 && cells.some((cell) => cell.includes("\n"));
+      const wrap = cells.length > 1 ? cells.some((cell) => cell.includes("\n") || cell.length > MAX_COLUMN - 2) : !hasTable && cells[0]!.length > TEXT_COLUMN - 2;
       // Shows 1.50 as it was written, not as 1.5.
       const numFmt = (cell: string) => (isNumber(cell) && cell.includes(".") ? `0.${"0".repeat(cell.split(".")[1]!.length)}` : undefined);
       if (look) cells.forEach((cell, c) => (row.getCell(c + 1).style = look(kind, wrap, numFmt(cell))));
@@ -425,8 +571,8 @@ async function writeXlsx(sections: Section[], _name?: string, style?: OutputStyl
       }
       if (cells.length > 1) {
         cells.forEach((cell, c) => (widths[c] = Math.max(widths[c] ?? 0, ...cell.split("\n").map((l) => l.length))));
-        if (wrap && !look) row.alignment = { wrapText: true, vertical: "top" };
-      }
+      } else longest = Math.max(longest, cells[0]!.length);
+      if (wrap && !look) row.alignment = { wrapText: true, vertical: "top" };
       // Excel caps what one cell can hold, so the rest goes in the row below.
       if (cells.some((cell) => cell.length > MAX_CELL_TEXT)) addRow(cells.map((cell) => cell.slice(MAX_CELL_TEXT)), bold, kind);
     };
@@ -450,11 +596,13 @@ async function writeXlsx(sections: Section[], _name?: string, style?: OutputStyl
           }
         }
       } else {
+        if (block.type === "break" || block.type === "rule") continue;
         const lead = block.type === "item" ? `${"  ".repeat(block.depth)}${bullet(block, "•")} ` : "";
-        for (const line of (lead + plainText(block.runs)).split("\n")) if (line.trim()) addRow([line], block.type === "heading", block.type === "heading" ? "heading" : "text");
+        for (const line of (lead + plainText(runsOf(block))).split("\n")) if (line.trim()) addRow([line], block.type === "heading", block.type === "heading" ? "heading" : "text");
       }
     }
-    widths.forEach((width, c) => (sheet.getColumn(c + 1).width = Math.min(Math.max((width + (style?.filters ? 4 : 2)) * ((style?.fontSize ?? 11) / 11), 9), 60)));
+    widths.forEach((width, c) => (sheet.getColumn(c + 1).width = Math.min(Math.max((width + (style?.filters ? 4 : 2)) * ((style?.fontSize ?? 11) / 11), 9), MAX_COLUMN)));
+    if (!hasTable && longest) sheet.getColumn(1).width = Math.min(Math.max(longest + 2, 9), TEXT_COLUMN);
   }
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }
@@ -488,14 +636,14 @@ function splitRuns(runs: Run[]): Run[][] {
       used += cost;
       const piece = pieces.at(-1)!;
       const last = piece.at(-1);
-      if (last && last.bold === run.bold && last.italic === run.italic && last.href === run.href) last.text += word;
+      if (last && sameLook(last, run)) last.text += word;
       else piece.push({ ...run, text: word });
     }
   }
   return pieces.filter((piece) => plainText(piece).trim());
 }
 
-async function writePptx(sections: Section[], name: string, style?: OutputStyle): Promise<Buffer> {
+async function writePptx(sections: Section[], name: string, style?: OutputStyle, extras: ReadyExtras = {}): Promise<Buffer> {
   const pptx = new PptxGenJS();
   pptx.title = name;
   const fontFace = style && FONTS[style.font].family;
@@ -512,10 +660,17 @@ async function writePptx(sections: Section[], name: string, style?: OutputStyle)
     if (isHeader) return { fontFace, bold: true, color: bare(style.headerText), fill: { color: bare(style.headerFill) } };
     return { ...textLook, ...(band && style.banded && { fill: { color: bare(style.bandFill) } }) };
   };
+  const background = style && { background: { color: bare(style.background) } };
+  const { cover, footer, logo, pageNumbers = "none" } = extras;
+  const logoScale = logo && Math.min(1.3 / logo.width, 0.4 / logo.height);
+  const foot = { y: 5.32, h: 0.25, fontSize: 9, margin: 0, ...textLook };
   pptx.defineSlideMaster({
     title: "Text",
-    ...(style && { background: { color: bare(style.background) } }),
+    ...background,
+    ...(pageNumbers !== "none" && { slideNumber: { x: { left: SLIDE.left, center: 4.5, right: 8.5 }[pageNumbers], w: 1, align: pageNumbers, ...foot } }),
     objects: [
+      ...(logo ? [{ image: { data: base64(logo), x: 9.8 - logo.width * logoScale!, y: 0.12, w: logo.width * logoScale!, h: logo.height * logoScale! } }] : []),
+      ...(footer ? [{ text: { text: footer, options: { x: pageNumbers === "left" ? 4.5 : SLIDE.left, w: 5, align: pageNumbers === "left" ? ("right" as const) : ("left" as const), ...foot } } }] : []),
       {
         placeholder: {
           options: { name: "title", type: "title", x: SLIDE.left, y: 0.35, w: SLIDE.width, h: 0.8, fontSize: 26, bold: true, align: "left", valign: "middle", margin: 0, ...titleLook },
@@ -525,6 +680,18 @@ async function writePptx(sections: Section[], name: string, style?: OutputStyle)
     ],
   });
   let slides = 0;
+  if (cover) {
+    pptx.defineSlideMaster({ title: "Cover", ...background });
+    const slide = pptx.addSlide({ masterName: "Cover" });
+    slides++;
+    const write = (text: string, y: number, h: number, fontSize: number, look: PptxGenJS.TextPropsOptions, bold = false) =>
+      text && slide.addText(text, { x: 0.8, y, w: 8.4, h, fontSize, bold, margin: 0, valign: "top", fit: "shrink", ...look });
+    if (logo) slide.addImage({ data: base64(logo), x: 0.8, y: 0.5, w: logo.width * logoScale! * 1.5, h: logo.height * logoScale! * 1.5 });
+    write(cover.title, 1.6, 1.3, visualLength(cover.title) > 50 ? 28 : 40, { ...titleLook, valign: "bottom" }, true);
+    write(cover.subtitle, 3.1, 0.7, 20, textLook);
+    write(cover.author, 4.1, 0.35, 14, textLook, true);
+    write(cover.date, 4.5, 0.35, 12, textLook);
+  }
 
   for (const section of sections) {
     let title = section.title;
@@ -559,7 +726,8 @@ async function writePptx(sections: Section[], name: string, style?: OutputStyle)
     };
     const addParagraph = (runs: Run[], options: PptxGenJS.TextPropsOptions = {}) => {
       for (const piece of splitRuns(runs)) {
-        const height = linesFor(plainText(piece), CHARS_PER_LINE) * LINE + GAP;
+        const largest = Math.max(1, ...piece.map((run) => run.size ?? 1));
+        const height = linesFor(plainText(piece), CHARS_PER_LINE / largest) * LINE * largest + GAP;
         room(height);
         piece.forEach((run, i) =>
           text.push({
@@ -568,7 +736,12 @@ async function writePptx(sections: Section[], name: string, style?: OutputStyle)
               ...textLook,
               ...options,
               bold: run.bold,
-              italic: run.italic,
+              italic: run.italic ?? options.italic,
+              ...(run.underline && { underline: { style: "sng" as const } }),
+              ...(run.strike && { strike: "sngStrike" as const }),
+              ...(run.color && { color: bare(run.color) }),
+              ...(run.highlight && { highlight: bare(run.highlight) }),
+              ...(run.size && { fontSize: Math.round(14 * run.size) }),
               ...(run.href && { hyperlink: { url: run.href } }),
               breakLine: i === piece.length - 1,
             },
@@ -586,7 +759,25 @@ async function writePptx(sections: Section[], name: string, style?: OutputStyle)
       } else if (block.type === "item") {
         addParagraph([{ text: `${"    ".repeat(block.depth)}${bullet(block, "•")}  ` }, ...block.runs]);
       } else if (block.type === "paragraph") {
-        addParagraph(block.runs, block.pre ? { fontFace: "Courier New" } : {});
+        addParagraph(block.runs, { ...(block.pre && { fontFace: "Courier New" }), ...(block.align && { align: block.align }), ...(block.quote && { italic: true, indentLevel: 1 }) });
+      } else if (block.type === "break") {
+        title = undefined;
+        startSlide();
+      } else if (block.type === "rule") {
+        room(0.2);
+        endText();
+        slide!.addShape("line", { x: SLIDE.left, y: y + 0.08, w: SLIDE.width, h: 0, line: { color: tableLine.color, width: 1 } });
+        y = textTop = y + 0.2;
+      } else if (block.type === "image") {
+        const { file, align, alt, caption } = block;
+        const under = caption ? 0.3 : 0;
+        const scale = Math.min((SLIDE.width * block.width) / 100 / file.width, (SLIDE.bottom - SLIDE.top - under - 0.1) / file.height);
+        const [w, h] = [file.width * scale, file.height * scale];
+        room(h + under + 0.1);
+        endText();
+        slide!.addImage({ data: base64(file), x: SLIDE.left + { left: 0, center: 0.5, right: 1 }[align] * (SLIDE.width - w), y, w, h, altText: alt || caption });
+        if (caption) slide!.addText(caption, { x: SLIDE.left, y: y + h + 0.03, w: SLIDE.width, h: 0.25, fontSize: 11, italic: true, align, margin: 0, ...textLook });
+        y = textTop = y + h + under + 0.1;
       } else {
         const columns = block.rows[0]!.length;
         const perLine = Math.floor((SLIDE.width / columns - 0.2) * 12);
@@ -637,7 +828,7 @@ async function writePptx(sections: Section[], name: string, style?: OutputStyle)
  * `name` is the original filename without its extension, for formats that carry
  * a title. Without a `style` the output is plain; text and Markdown have none to apply.
  */
-export const WRITERS: Record<string, (sections: Section[], name: string, style?: OutputStyle) => Buffer | Promise<Buffer>> = {
+export const WRITERS: Record<string, (sections: Section[], name: string, style?: OutputStyle, extras?: ReadyExtras) => Buffer | Promise<Buffer>> = {
   txt: writeTxt,
   md: writeMd,
   html: writeHtml,
@@ -645,5 +836,5 @@ export const WRITERS: Record<string, (sections: Section[], name: string, style?:
   docx: writeDocx,
   xlsx: writeXlsx,
   pptx: writePptx,
-  pdf: (sections, name, style = PLAIN_STYLE) => writePdf(sections, name, style),
+  pdf: (sections, name, style = PLAIN_STYLE, extras) => writePdf(sections, name, style, extras),
 };

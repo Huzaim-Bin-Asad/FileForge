@@ -2,6 +2,7 @@ import JSZip from "jszip";
 import { randomUUID } from "crypto";
 import type { RenderLine } from "./types";
 import { renderLinesToPdf, stripXmlIllegalChars } from "./pdf";
+import type { ImageFile } from "./document";
 import { escapeHtml, htmlToPlainText } from "./html";
 
 function parseAttrs(tag: string): Record<string, string> {
@@ -126,7 +127,7 @@ ${chapter.body}
 `;
 }
 
-export async function buildEpubBuffer(chapters: EpubChapter[], title = "Converted document", css?: string): Promise<Buffer> {
+export async function buildEpubBuffer(chapters: EpubChapter[], title = "Converted document", css?: string, images: ImageFile[] = []): Promise<Buffer> {
   const zip = new JSZip();
   const bookId = `urn:uuid:${randomUUID()}`;
   const modified = new Date().toISOString().replace(/\.\d+Z$/, "Z");
@@ -150,6 +151,8 @@ export async function buildEpubBuffer(chapters: EpubChapter[], title = "Converte
         `    <item id="chapter${i + 1}" href="chapter${i + 1}.xhtml" media-type="application/xhtml+xml"/>`
     )
     .join("\n");
+  const imageItems = images.map(({ format }, i) => `    <item id="image${i + 1}" href="image${i + 1}.${format}" media-type="image/${format === "png" ? "png" : "jpeg"}"/>\n`).join("");
+  images.forEach(({ data, format }, i) => zip.file(`OEBPS/image${i + 1}.${format}`, data));
   const spineItems = chapters.map((_, i) => `    <itemref idref="chapter${i + 1}"/>`).join("\n");
 
   zip.file(
@@ -164,7 +167,7 @@ export async function buildEpubBuffer(chapters: EpubChapter[], title = "Converte
   </metadata>
   <manifest>
     <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
-${css ? '    <item id="css" href="style.css" media-type="text/css"/>\n' : ""}${manifestItems}
+${css ? '    <item id="css" href="style.css" media-type="text/css"/>\n' : ""}${imageItems}${manifestItems}
   </manifest>
   <spine>
 ${spineItems}

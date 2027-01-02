@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
   const formData = await req.formData().catch(() => null);
   const file = formData?.get("file");
   const type = formData?.get("conversionType");
-  if (!(file instanceof File)) return NextResponse.json({ error: "No file uploaded." }, { status: 400 });
+  if (!(file instanceof File)) return NextResponse.json({ error: "Your file didn’t reach us. Go back, choose it again and retry." }, { status: 400 });
   if (typeof type !== "string") return NextResponse.json({ error: "No conversion type selected." }, { status: 400 });
   if (file.size > MAX_UPLOAD_BYTES) return tooLarge();
 

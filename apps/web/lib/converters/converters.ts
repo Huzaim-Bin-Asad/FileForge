@@ -4,7 +4,7 @@ import { htmlToPlainText } from "./html";
 import { extractDocxAsMarkdown } from "./word";
 import { xlsxToPdfBuffer } from "./excel";
 import { pptxToPdfBuffer } from "./powerpoint";
-import { type Section, assertHasContent, plainText } from "./document";
+import { type ImageFile, type Section, assertHasContent, plainText, runsOf } from "./document";
 import { ConversionError } from "./errors";
 import { readPdf } from "./pdfReader";
 import { READERS } from "./readers";
@@ -13,6 +13,7 @@ import type { OutputStyle } from "./style";
 import { WRITERS } from "./writers";
 import { applyEdits } from "./applyEdits";
 import type { SectionEdit } from "./edits";
+import type { ReadyExtras } from "./extras";
 import { epubToPdfBuffer } from "./epub";
 import type { ConversionResult } from "./types";
 
@@ -101,7 +102,7 @@ const PART_NAMES: Partial<Record<string, string>> = { docx: "Word", xlsx: "Excel
 function assertFits(sections: Section[], to: string): void {
   const parts = sections
     .flatMap((s) => s.blocks)
-    .reduce((n, b) => n + (b.type === "table" ? b.rows.length * b.rows[0]!.length : plainText(b.runs).split("\n").length), 0);
+    .reduce((n, b) => n + (b.type === "table" ? b.rows.length * b.rows[0]!.length : plainText(runsOf(b)).split("\n").length), 0);
   if (parts <= (MAX_PARTS[to] ?? Infinity)) return;
   throw new ConversionError(`This file is too long to convert to ${PART_NAMES[to]}. Split it into smaller files first.`, 422);
 }
@@ -123,7 +124,7 @@ function findHeadings(sections: Section[]): Section[] {
   // A title alone doesn't mean the rest are marked.
   const title = first?.type === "heading" ? first : null;
   if (sections.some((s) => s.blocks.some((b) => b.type === "heading" && b !== title))) return sections;
-  const text = sections.flatMap((s) => s.blocks).flatMap((b) => (b.type === "table" ? [] : b.runs));
+  const text = sections.flatMap((s) => s.blocks).flatMap(runsOf);
   const bold = plainText(text.filter((run) => run.bold)).length;
   // Bold throughout is a choice of font, not a set of headings.
   if (bold > plainText(text).length * 0.4) return sections;
@@ -173,12 +174,12 @@ export async function convertDocument(
   filename: string,
   from: string,
   to: string,
-  { style, edits }: { style?: OutputStyle; edits?: SectionEdit[] } = {}
+  { style, edits, images, extras }: { style?: OutputStyle; edits?: SectionEdit[]; images?: ReadonlyMap<string, ImageFile>; extras?: ReadyExtras } = {}
 ): Promise<ConversionResult> {
   // Plain API conversions keep the file's own structure.
   let sections = style || edits ? await readForEditing(buffer, from, to) : arrange(await readDocument(buffer, from, to), from, to);
   if (edits?.length) {
-    sections = applyEdits(sections, edits);
+    sections = applyEdits(sections, edits, images);
     if (!sections.some((s) => s.blocks.length > 0 || s.title)) {
       throw new ConversionError("Everything was removed, so there is nothing to convert.", 422);
     }
@@ -186,5 +187,5 @@ export async function convertDocument(
   if (style?.firstRowHeader) sections = markHeaders(sections);
   assertFits(sections, to);
   const name = filename.replace(/\.[^.]+$/, "") || "Converted document";
-  return toResult(await WRITERS[to]!(sections, name, style), filename, to as keyof typeof MIME_TYPES);
+  return toResult(await WRITERS[to]!(sections, name, style, extras), filename, to as keyof typeof MIME_TYPES);
 }

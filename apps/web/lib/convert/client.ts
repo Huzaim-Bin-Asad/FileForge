@@ -1,5 +1,6 @@
 import type { StyleChoice } from "@/components/templates/useStyleChoice";
 import type { PreviewSection, SectionEdit } from "@/lib/converters/edits";
+import type { Extras } from "@/lib/converters/extras";
 import { MAX_REQUEST_BYTES } from "@/lib/uploadLimits";
 import { fetchWithAuth } from "@/lib/auth/fetchWithAuth";
 import { parseDispositionFilename } from "@/lib/contentDisposition";
@@ -35,6 +36,9 @@ export async function requestConversion({
   collectionId,
   style,
   edits,
+  extras,
+  images = [],
+  attachments = [],
 }: {
   file: File;
   type: string;
@@ -43,6 +47,10 @@ export async function requestConversion({
   style?: StyleChoice;
   /** Changes made in the preview. An empty list converts exactly what was shown. */
   edits?: SectionEdit[];
+  extras?: Extras;
+  /** Added pictures and PDFs, by the ids the edits and extras use. */
+  images?: [string, Blob][];
+  attachments?: [string, Blob][];
 }): Promise<ConvertResponse> {
   const formData = new FormData();
   formData.append("file", file);
@@ -52,13 +60,26 @@ export async function requestConversion({
   if (style?.kind === "preset") formData.append("preset", style.key);
   if (style?.kind === "custom") formData.append("style", JSON.stringify(style.style));
 
-  if (edits) {
-    const json = new Blob([JSON.stringify(edits)]);
-    // Leaves room for the form's own headers and the style.
-    if (file.size + json.size > MAX_REQUEST_BYTES - 8_000) {
-      return { ok: false, jobId: null, message: "That’s more changes than we can send with a file this size. Undo some, or split the file first." };
+  if (edits) formData.append("edits", JSON.stringify(edits));
+  if (extras && Object.keys(extras).length) formData.append("extras", JSON.stringify(extras));
+  for (const [id, blob] of images) formData.append("images", blob, id);
+  for (const [id, blob] of attachments) formData.append("attachments", blob, id);
+
+  if (edits || extras) {
+    // Each part has a few hundred bytes of headers around it.
+    let size = 8_000;
+    for (const [, value] of formData) size += 300 + (typeof value === "string" ? new Blob([value]).size : value.size);
+    if (size > MAX_REQUEST_BYTES) {
+      const over = `${Math.ceil(((size - MAX_REQUEST_BYTES) / 1024 / 1024) * 10) / 10} MB`;
+      return {
+        ok: false,
+        jobId: null,
+        message:
+          images.length || attachments.length
+            ? `Your file, pictures and attached PDFs are ${over} over what we can send at once. Remove a picture or an attached PDF.`
+            : "That’s more changes than we can send with a file this size. Undo some, or split the file first.",
+      };
     }
-    formData.append("edits", await json.text());
   }
 
   try {
