@@ -4,7 +4,7 @@ import { ConversionError } from "./errors";
 import type { ReadyExtras } from "./extras";
 import { toEncodable } from "./pdf";
 import { encryptPdf } from "./pdfEncrypt";
-import { HEADING_SCALE, LINE_HEIGHT, MARGIN_POINTS, PAGE_POINTS, toPdfFont, type OutputStyle } from "./style";
+import { HEADING_SCALE, LINE_HEIGHT, LINK_COLOR, MARGIN_POINTS, PAGE_POINTS, toPdfFont, type OutputStyle } from "./style";
 
 const FACES = {
   arial: [StandardFonts.Helvetica, StandardFonts.HelveticaBold, StandardFonts.HelveticaOblique, StandardFonts.HelveticaBoldOblique],
@@ -47,10 +47,15 @@ function decodeURISafe(address: string): string {
 export async function writePdf(sections: Section[], name: string, style: OutputStyle, extras: ReadyExtras = {}): Promise<Buffer> {
   const doc = await PDFDocument.create();
   doc.setTitle(name);
-  const faces = await Promise.all(FACES[toPdfFont(style.font) as keyof typeof FACES].map((face) => doc.embedFont(face)));
+  const mainFont = toPdfFont(style.font);
+  /** The style's font, and any others that parts of the text are in. */
+  const families = new Map<keyof typeof FACES, PDFFont[]>();
+  for (const key of new Set<keyof typeof FACES>([mainFont, ...sections.flatMap((s) => s.blocks.flatMap((b) => ("runs" in b ? b.runs.flatMap((r) => (r.font ? [toPdfFont(r.font)] : [])) : [])))])) {
+    families.set(key, await Promise.all(FACES[key].map((face) => doc.embedFont(face))));
+  }
   const mono = await doc.embedFont(StandardFonts.Courier);
-  const supported = new Set(faces[0]!.getCharacterSet());
-  const faceFor = (bold?: boolean, italic?: boolean) => faces[(bold ? 1 : 0) + (italic ? 2 : 0)]!;
+  const supported = new Set(families.get(mainFont)![0]!.getCharacterSet());
+  const faceFor = (bold?: boolean, italic?: boolean, font: keyof typeof FACES = mainFont) => families.get(font)![(bold ? 1 : 0) + (italic ? 2 : 0)]!;
 
   const [short, long] = PAGE_POINTS[style.pageSize];
   const [pageWidth, pageHeight] = extras.landscape ? [long, short] : [short, long];
@@ -112,7 +117,7 @@ export async function writePdf(sections: Section[], name: string, style: OutputS
       used = 0;
     };
     for (const run of runs) {
-      const font = pre ? mono : faceFor(bold || run.bold, run.italic);
+      const font = pre ? mono : faceFor(bold || run.bold, run.italic, run.font && toPdfFont(run.font));
       const size = baseSize * (run.size ?? 1);
       run.text.split("\n").forEach((part, i) => {
         if (i > 0) wrap();
@@ -149,7 +154,7 @@ export async function writePdf(sections: Section[], name: string, style: OutputS
 
   function drawLine(line: Line, x: number, baseline: number, fill: ReturnType<typeof rgb>) {
     for (const { text, font, size, width, run } of line) {
-      const ink = run?.color ? color(run.color) : fill;
+      const ink = run?.color ? color(run.color) : run?.href ? color(LINK_COLOR) : fill;
       if (run?.highlight) page.drawRectangle({ x, y: baseline - size * 0.24, width, height: size * 1.2, color: color(run.highlight) });
       if (text.trim()) page.drawText(text, { x, y: baseline, size, font, color: ink });
       const stroke = (y: number) => page.drawLine({ start: { x, y }, end: { x: x + width, y }, thickness: Math.max(0.5, size / 18), color: ink });
@@ -299,7 +304,10 @@ export async function writePdf(sections: Section[], name: string, style: OutputS
         }
         drawText(lines, style.fontSize, colors.text, { indent });
         y -= style.fontSize * 0.25;
-      } else if (plainText(block.runs)) {
+      } else if (!plainText(block.runs)) {
+        room(style.fontSize * leading);
+        y -= style.fontSize * (leading + 0.7);
+      } else {
         const indent = block.quote ? 16 : 0;
         drawText(layout(block.runs, style.fontSize, contentWidth - indent, { pre: block.pre }), style.fontSize, colors.text, { indent, align: block.align, bar: block.quote });
         y -= style.fontSize * 0.7;

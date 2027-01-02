@@ -1,6 +1,7 @@
 import { ConversionError } from "./errors";
 import { stripXmlIllegalChars } from "./pdf";
 import { sameLook } from "../runs";
+import type { FontKey } from "./style";
 
 /**
  * What a file says, without its format. Readers (readers.ts) turn a file into
@@ -16,6 +17,8 @@ export interface Run {
   /** Colors are "#rrggbb". */
   color?: string;
   highlight?: string;
+  /** When it isn't the one the style sets. */
+  font?: FontKey;
   /** Times the size of the text around it. */
   size?: number;
   /** Only ever http(s) or mailto; see safeHref. */

@@ -12,7 +12,7 @@ import Alert from "@/components/ui/Alert";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import { messageOf, sendJson } from "@/lib/apiError";
-import { PLAIN_STYLE, fitStyle, type OutputStyle, type StyledFormat } from "@/lib/converters/style";
+import { fitStyle, plainStyle, type OutputStyle, type StyledFormat } from "@/lib/converters/style";
 import type { Template } from "@/lib/templates";
 import { toast } from "@/lib/toast";
 import { FORMAT_NAMES } from "@/lib/tools";
@@ -39,7 +39,7 @@ export default function StyleCustomizer({
   const router = useRouter();
   const [before] = useState(choice);
   // Word's plain files are A4, and the rest of the plain look is shared.
-  const style = start ?? fitStyle(format === "docx" ? { ...PLAIN_STYLE, pageSize: "a4" } : PLAIN_STYLE, format);
+  const style = start ?? fitStyle(plainStyle(format), format);
   const [name, setName] = useState("");
   const [tablesOpen, setTablesOpen] = useState(false);
   const [busy, setBusy] = useState(false);

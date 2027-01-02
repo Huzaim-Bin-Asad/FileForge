@@ -28,6 +28,7 @@ import { buildEpubBuffer, type EpubChapter } from "./epub";
 import { ConversionError } from "./errors";
 import type { ReadyExtras } from "./extras";
 import { escapeHtml } from "./html";
+import { isBlank } from "./applyEdits";
 import { sameLook } from "../runs";
 import { writePdf } from "./pdfWriter";
 import {
@@ -37,7 +38,10 @@ import {
   MARGIN_POINTS,
   PAGE_POINTS,
   PLAIN_STYLE,
+  SLIDE_POINTS,
   bare,
+  headingLook,
+  plainStyle,
   styleToCss,
   type OutputStyle,
 } from "./style";
@@ -110,7 +114,7 @@ function runsToMarkdown(runs: Run[], indent = ""): string {
 }
 
 function writeMd(sections: Section[]): Buffer {
-  const markdown = joinBlocks(flow(sections).filter((b) => b.type !== "break"), (block) => {
+  const markdown = joinBlocks(flow(sections).filter((b) => b.type !== "break" && !isBlank(b)), (block) => {
     switch (block.type) {
       case "heading":
         return `${"#".repeat(block.level)} ${block.runs.map(runToMarkdown).join("").replace(/\n/g, " ")}`;
@@ -145,13 +149,13 @@ function writeMd(sections: Section[]): Buffer {
 
 function runsToHtml(runs: Run[]): string {
   return runs
-    .map(({ text, bold, italic, underline, strike, color, highlight, size, href }) => {
+    .map(({ text, bold, italic, underline, strike, color, highlight, font, size, href }) => {
       let html = escapeHtml(text).replace(/\n/g, "<br/>");
       if (italic) html = `<em>${html}</em>`;
       if (bold) html = `<strong>${html}</strong>`;
       if (strike) html = `<s>${html}</s>`;
       if (underline) html = `<u>${html}</u>`;
-      const css = [color && `color: ${color}`, highlight && `background-color: ${highlight}`, size && `font-size: ${size}em`].filter(Boolean).join("; ");
+      const css = [color && `color: ${color}`, highlight && `background-color: ${highlight}`, font && `font-family: ${FONTS[font].css}`, size && `font-size: ${size}em`].filter(Boolean).join("; ");
       if (css) html = `<span style="${css}">${html}</span>`;
       return href ? `<a href="${escapeHtml(href)}">${html}</a>` : html;
     })
@@ -199,13 +203,13 @@ function blocksToHtml(blocks: Block[], { src = base64, idFor }: { src?: (file: I
     else if (block.type === "break") html += '<div style="break-before: page"></div>\n';
     else if (block.quote) html += `<blockquote${aligned(block.align)}><p>${runsToHtml(block.runs)}</p></blockquote>\n`;
     else if (block.pre) html += `<pre>${escapeHtml(plainText(block.runs))}</pre>\n`;
-    else html += `<p${aligned(block.align)}>${runsToHtml(block.runs)}</p>\n`;
+    else html += `<p${aligned(block.align)}>${runsToHtml(block.runs) || "<br/>"}</p>\n`;
   }
   closeTo(0);
   return html;
 }
 
-const PLAIN_CSS = "table { border-collapse: collapse } td, th { border: 1px solid #999; padding: 4px 8px; text-align: left }";
+const PLAIN_CSS = `body { font-family: ${FONTS[plainStyle("html").font].css} } table { border-collapse: collapse } td, th { border: 1px solid #999; padding: 4px 8px; text-align: left }`;
 
 function writeHtml(sections: Section[], name: string, style?: OutputStyle, { cover, contents }: ReadyExtras = {}): Buffer {
   const blocks = flow(sections);
@@ -277,9 +281,6 @@ const HEADINGS = [
   HeadingLevel.HEADING_6,
 ];
 
-/** The space between the margins of docx's default A4 page, in twentieths of a point. */
-const PAGE_TWIPS = 9026;
-
 /** Shares the page between columns by how much they hold. Not every viewer works this out itself. */
 function columnWidths(rows: string[][], page: number): number[] {
   const weights = rows[0]!.map((_, c) => rows.reduce((max, row) => Math.max(max, Math.min(row[c]!.length, 40)), 6));
@@ -289,11 +290,11 @@ function columnWidths(rows: string[][], page: number): number[] {
 
 /** `base` is the size of the text around it in points, for runs that are larger or smaller. */
 function wordRuns(runs: Run[], base: number, font?: string) {
-  return runs.map(({ text, bold, italic, underline, strike, color, highlight, size, href }) => {
+  return runs.map(({ text, bold, italic, underline, strike, color, highlight, font: own, size, href }) => {
     const pieces = text.split("\n").map(
       (piece, i) =>
         new TextRun({
-          text: piece, bold, italics: italic, strike, font,
+          text: piece, bold, italics: italic, strike, font: font ?? (own && FONTS[own].family),
           underline: underline ? {} : undefined,
           color: color && bare(color),
           shading: highlight ? { type: ShadingType.CLEAR, color: "auto", fill: bare(highlight) } : undefined,
@@ -313,15 +314,20 @@ function wordImage(file: ImageFile, alt: string, width: number, height: number) 
 }
 
 /** Document-wide fonts, colors and page setup. Sizes are in half points, lengths in twentieths of a point. */
-function wordSetup(style: OutputStyle) {
+function wordSetup(chosen?: OutputStyle) {
+  const style = chosen ?? plainStyle("docx");
   const font = FONTS[style.font].family;
   const [width, height] = PAGE_POINTS[style.pageSize].map((points) => points * 20) as [number, number];
-  const margin = MARGIN_POINTS[style.margins] * 20;
+  // An inch on every side is what Word starts with.
+  const margin = chosen ? MARGIN_POINTS[style.margins] * 20 : 1440;
   const body = { font, size: style.fontSize * 2, color: bare(style.textColor) };
-  const heading = (level: number) => ({
-    run: { font, bold: true, color: bare(style.headingColor), size: Math.round(style.fontSize * HEADING_SCALE[level - 1]! * 2) },
-    paragraph: { spacing: { before: 240, after: 100 } },
-  });
+  const heading = (level: number) => {
+    const look = headingLook("docx", chosen, level);
+    return {
+      run: { font: FONTS[look.font].family, bold: look.bold, color: bare(style.headingColor), size: Math.round(look.points * 2) },
+      paragraph: { spacing: { before: 240, after: 100 } },
+    };
+  };
   return {
     textWidth: width - margin * 2,
     page: { size: { width, height }, margin: { top: margin, bottom: margin, left: margin, right: margin } },
@@ -346,9 +352,9 @@ function wordSetup(style: OutputStyle) {
 }
 
 /** The page on its side, and what repeats at its top and bottom. */
-function wordPage(extras: ReadyExtras, page: ReturnType<typeof wordSetup>["page"] | undefined) {
+function wordPage(extras: ReadyExtras, page: ReturnType<typeof wordSetup>["page"]) {
   const { landscape, header, footer, logo, cover, pageNumbers = "none" } = extras;
-  const size = page?.size ?? { width: 11906, height: 16838 };
+  const { size } = page;
   const top: (TextRun | ImageRun)[] = header ? [new TextRun({ text: header, size: 17 })] : [];
   const line = (children: (TextRun | ImageRun)[], align: Align) => new Paragraph({ alignment: WORD_ALIGN[align], children });
   const picture = logo && Math.min(120 / logo.width, 32 / logo.height);
@@ -365,15 +371,15 @@ function wordPage(extras: ReadyExtras, page: ReturnType<typeof wordSetup>["page"
 }
 
 function writeDocx(sections: Section[], name: string, style?: OutputStyle, extras: ReadyExtras = {}): Promise<Buffer> {
-  const setup = style && wordSetup(style);
+  const setup = wordSetup(style);
   const { cover, contents, landscape } = extras;
-  const isPlain = !setup && !Object.values(extras).some(Boolean);
-  const textWidth = (setup?.textWidth ?? PAGE_TWIPS) + (landscape ? (setup ? setup.page.size.height - setup.page.size.width : 4932) : 0);
-  const pageHeight = landscape ? (setup?.page.size.width ?? 11906) : (setup?.page.size.height ?? 16838);
-  const baseSize = style?.fontSize ?? 10;
+  const isPlain = !Object.values(extras).some(Boolean);
+  const textWidth = setup.textWidth + (landscape ? setup.page.size.height - setup.page.size.width : 0);
+  const pageHeight = landscape ? setup.page.size.width : setup.page.size.height;
+  const baseSize = (style ?? plainStyle("docx")).fontSize;
   const headings: { level: number; text: string }[] = [];
   const headingRuns = (level: number, runs: Run[]) => {
-    const inside = wordRuns(runs, baseSize * HEADING_SCALE[level - 1]!);
+    const inside = wordRuns(runs, headingLook("docx", style, level).points);
     if (!contents) return inside;
     headings.push({ level, text: plainText(runs).replace(/\s+/g, " ") });
     return [new Bookmark({ id: `part${headings.length}`, children: inside })];
@@ -461,7 +467,7 @@ function writeDocx(sections: Section[], name: string, style?: OutputStyle, extra
       }),
     ];
   });
-  if (isPlain) return Packer.toBuffer(new Document({ title: name, sections: [{ children }] }));
+  if (isPlain) return Packer.toBuffer(new Document({ title: name, styles: setup.styles, sections: [{ properties: { page: setup.page }, children }] }));
   const front: Paragraph[] = [];
   const endPage = () => front.push(new Paragraph({ children: [new PageBreak()] }));
   if (cover) {
@@ -482,7 +488,7 @@ function writeDocx(sections: Section[], name: string, style?: OutputStyle, extra
     );
     endPage();
   }
-  return Packer.toBuffer(new Document({ title: name, styles: setup?.styles, sections: [{ ...wordPage(extras, setup?.page), children: [...front, ...children] }] }));
+  return Packer.toBuffer(new Document({ title: name, styles: setup.styles, sections: [{ ...wordPage(extras, setup.page), children: [...front, ...children] }] }));
 }
 
 /* ---------- Excel ---------- */
@@ -549,6 +555,9 @@ async function writeXlsx(sections: Section[], _name?: string, style?: OutputStyl
   const workbook = new ExcelJS.Workbook();
   const nameSheet = sheetNamer();
   const look = style && cellStyles(style);
+  const plain = plainStyle("xlsx");
+  const plainFont = { name: FONTS[plain.font].family, size: plain.fontSize };
+  const plainBold = { ...plainFont, bold: true };
 
   for (const { title, blocks } of sections) {
     const sheet = workbook.addWorksheet(nameSheet(title ?? "Sheet1"));
@@ -567,7 +576,7 @@ async function writeXlsx(sections: Section[], _name?: string, style?: OutputStyl
           const format = numFmt(cell);
           if (format) row.getCell(c + 1).numFmt = format;
         });
-        if (bold) row.font = { bold: true };
+        row.font = bold ? plainBold : plainFont;
       }
       if (cells.length > 1) {
         cells.forEach((cell, c) => (widths[c] = Math.max(widths[c] ?? 0, ...cell.split("\n").map((l) => l.length))));
@@ -622,14 +631,17 @@ const linesFor = (text: string, perLine: number) =>
   text.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil(visualLength(line) / perLine)), 0);
 
 /** Cuts a paragraph too long for one slide into pieces that fit, between words where it can. */
-function splitRuns(runs: Run[]): Run[][] {
-  if (linesFor(plainText(runs), CHARS_PER_LINE) <= MAX_LINES) return [runs];
+/** `scale` is how much larger than usual its text is. */
+function splitRuns(runs: Run[], scale = 1): Run[][] {
+  const perLine = Math.max(1, Math.floor(CHARS_PER_LINE / scale));
+  const maxLines = Math.max(2, Math.floor(MAX_LINES / scale));
+  if (linesFor(plainText(runs), perLine) <= maxLines) return [runs];
   const pieces: Run[][] = [[]];
   let used = 0;
   for (const run of runs) {
     for (const word of run.text.match(/\n|[^\s]{1,80}[^\S\n]*|[^\S\n]+/g) ?? []) {
-      const cost = word === "\n" ? CHARS_PER_LINE : visualLength(word);
-      if (used + cost > (MAX_LINES - 1) * CHARS_PER_LINE) {
+      const cost = word === "\n" ? perLine : visualLength(word);
+      if (used + cost > (maxLines - 1) * perLine) {
         pieces.push([]);
         used = 0;
       }
@@ -647,8 +659,10 @@ async function writePptx(sections: Section[], name: string, style?: OutputStyle,
   const pptx = new PptxGenJS();
   pptx.title = name;
   const fontFace = style && FONTS[style.font].family;
-  if (fontFace) pptx.theme = { headFontFace: fontFace, bodyFontFace: fontFace };
-  const titleLook = style ? { fontFace, color: bare(style.headingColor) } : {};
+  const head = headingLook("pptx", style, 1);
+  const headFontFace = FONTS[head.font].family;
+  pptx.theme = { headFontFace, bodyFontFace: FONTS[(style ?? plainStyle("pptx")).font].family };
+  const titleLook = { fontFace: headFontFace, bold: head.bold, ...(style && { color: bare(style.headingColor) }) };
   const textLook = style ? { fontFace, color: bare(style.textColor) } : {};
   /** pptxgenjs draws a cell's borders clockwise from the top. */
   const tableLine = { type: "solid" as const, pt: 0.75, color: style ? bare(style.borderColor) : "999999" };
@@ -673,7 +687,7 @@ async function writePptx(sections: Section[], name: string, style?: OutputStyle,
       ...(footer ? [{ text: { text: footer, options: { x: pageNumbers === "left" ? 4.5 : SLIDE.left, w: 5, align: pageNumbers === "left" ? ("right" as const) : ("left" as const), ...foot } } }] : []),
       {
         placeholder: {
-          options: { name: "title", type: "title", x: SLIDE.left, y: 0.35, w: SLIDE.width, h: 0.8, fontSize: 26, bold: true, align: "left", valign: "middle", margin: 0, ...titleLook },
+          options: { name: "title", type: "title", x: SLIDE.left, y: 0.35, w: SLIDE.width, h: 0.8, fontSize: head.points, align: "left", valign: "middle", margin: 0, ...titleLook },
           text: "",
         },
       },
@@ -685,7 +699,7 @@ async function writePptx(sections: Section[], name: string, style?: OutputStyle,
     const slide = pptx.addSlide({ masterName: "Cover" });
     slides++;
     const write = (text: string, y: number, h: number, fontSize: number, look: PptxGenJS.TextPropsOptions, bold = false) =>
-      text && slide.addText(text, { x: 0.8, y, w: 8.4, h, fontSize, bold, margin: 0, valign: "top", fit: "shrink", ...look });
+      text && slide.addText(text, { x: 0.8, y, w: 8.4, h, fontSize, margin: 0, valign: "top", fit: "shrink", ...look, bold });
     if (logo) slide.addImage({ data: base64(logo), x: 0.8, y: 0.5, w: logo.width * logoScale! * 1.5, h: logo.height * logoScale! * 1.5 });
     write(cover.title, 1.6, 1.3, visualLength(cover.title) > 50 ? 28 : 40, { ...titleLook, valign: "bottom" }, true);
     write(cover.subtitle, 3.1, 0.7, 20, textLook);
@@ -703,7 +717,7 @@ async function writePptx(sections: Section[], name: string, style?: OutputStyle,
     const endText = () => {
       if (text.length) {
         slide!.addText(text, {
-          x: SLIDE.left, y: textTop, w: SLIDE.width, h: y - textTop, fontSize: 14, align: "left", valign: "top", margin: 0, ...textLook,
+          x: SLIDE.left, y: textTop, w: SLIDE.width, h: y - textTop, fontSize: SLIDE_POINTS.text, align: "left", valign: "top", margin: 0, ...textLook,
         });
       }
       text = [];
@@ -718,17 +732,19 @@ async function writePptx(sections: Section[], name: string, style?: OutputStyle,
       y = textTop = title ? SLIDE.top : 0.4;
       if (title) {
         const long = visualLength(title);
-        slide.addText(title, { placeholder: "title", fontSize: long > 100 ? 12 : long > 45 ? 18 : 26, ...titleLook });
+        slide.addText(title, { placeholder: "title", fontSize: long > 100 ? 12 : long > 45 ? 18 : head.points, ...titleLook });
       }
     };
     const room = (height: number) => {
       if (!slide || y + height > SLIDE.bottom) startSlide();
     };
     const addParagraph = (runs: Run[], options: PptxGenJS.TextPropsOptions = {}) => {
-      for (const piece of splitRuns(runs)) {
+      const scale = Math.max(1, ...runs.map((run) => run.size ?? 1));
+      for (const piece of splitRuns(runs, scale)) {
         const largest = Math.max(1, ...piece.map((run) => run.size ?? 1));
         const height = linesFor(plainText(piece), CHARS_PER_LINE / largest) * LINE * largest + GAP;
         room(height);
+        if (!piece.length) text.push({ text: "", options: { ...textLook, breakLine: true } });
         piece.forEach((run, i) =>
           text.push({
             text: run.text,
@@ -741,7 +757,8 @@ async function writePptx(sections: Section[], name: string, style?: OutputStyle,
               ...(run.strike && { strike: "sngStrike" as const }),
               ...(run.color && { color: bare(run.color) }),
               ...(run.highlight && { highlight: bare(run.highlight) }),
-              ...(run.size && { fontSize: Math.round(14 * run.size) }),
+              ...(run.font && { fontFace: FONTS[run.font].family }),
+              ...(run.size && { fontSize: Math.round(SLIDE_POINTS.text * run.size) }),
               ...(run.href && { hyperlink: { url: run.href } }),
               breakLine: i === piece.length - 1,
             },

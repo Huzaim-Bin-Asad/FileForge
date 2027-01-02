@@ -4,7 +4,7 @@ import type { Run } from "@/lib/converters/document";
 export const plainText = (runs: Run[]) => runs.map((r) => r.text).join("");
 
 export type Look = Omit<Run, "text">;
-const LOOKS = ["bold", "italic", "underline", "strike", "color", "highlight", "size", "href"] as const satisfies (keyof Look)[];
+const LOOKS = ["bold", "italic", "underline", "strike", "color", "highlight", "font", "size", "href"] as const satisfies (keyof Look)[];
 
 /** Whether two runs differ only in their text. */
 export const sameLook = (a: Look, b: Look) => LOOKS.every((key) => (a[key] || undefined) === (b[key] || undefined));

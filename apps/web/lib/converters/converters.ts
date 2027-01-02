@@ -11,7 +11,7 @@ import { READERS } from "./readers";
 import { toSheetRows } from "./sheetRows";
 import type { OutputStyle } from "./style";
 import { WRITERS } from "./writers";
-import { applyEdits } from "./applyEdits";
+import { applyEdits, isBlank } from "./applyEdits";
 import type { SectionEdit } from "./edits";
 import type { ReadyExtras } from "./extras";
 import { epubToPdfBuffer } from "./epub";
@@ -180,7 +180,7 @@ export async function convertDocument(
   let sections = style || edits ? await readForEditing(buffer, from, to) : arrange(await readDocument(buffer, from, to), from, to);
   if (edits?.length) {
     sections = applyEdits(sections, edits, images);
-    if (!sections.some((s) => s.blocks.length > 0 || s.title)) {
+    if (!sections.some((s) => s.title || s.blocks.some((b) => !isBlank(b)))) {
       throw new ConversionError("Everything was removed, so there is nothing to convert.", 422);
     }
   }

@@ -8,10 +8,13 @@ import { PDFDocument, PDFName } from "pdf-lib";
 import { PDFParse } from "pdf-parse";
 
 const { convertFile, previewFile } = await import("./index.ts");
+const { CONVERSION_PAIRS } = await import("./catalog.ts");
 const { editsSchema } = await import("./applyEdits.ts");
 const { readImageFile } = await import("./imageFile.ts");
 const { readExtras, readImages } = await import("./readExtras.ts");
 const { applyLook, lookBetween, joinRuns } = await import("../runs.ts");
+
+const typeFor = (a, b) => CONVERSION_PAIRS.find((p) => p.extensions.includes(a) && p.extensions.includes(b)).type;
 
 function png(width, height) {
   const chunk = (type, data) => {
@@ -174,4 +177,36 @@ test("part of a text changes its look without touching the rest", () => {
   assert.deepEqual(lookBetween(bold, 0, 7), { bold: true });
   assert.deepEqual(lookBetween(bold, 0, 9), {});
   assert.deepEqual(joinRuns(applyLook(bold, 0, 7, { bold: undefined })).map((r) => r.text), ["one two three"]);
+});
+
+test("plain Office files use Microsoft's own default fonts", async () => {
+  const open = async (to, name) => JSZip.loadAsync((await convertFile(typeFor("md", to), MD, "a.md", {})).buffer).then((zip) => zip.file(name).async("string"));
+  const word = await open("docx", "word/styles.xml");
+  assert.match(word, /w:ascii="Aptos"/);
+  assert.match(word, /w:styleId="Heading1"[\s\S]*?w:ascii="Aptos Display"/);
+  const slides = await open("pptx", "ppt/theme/theme1.xml");
+  assert.match(slides, /<a:majorFont><a:latin typeface="Aptos Display"/);
+  assert.match(slides, /<a:minorFont><a:latin typeface="Aptos"/);
+  assert.match(await open("xlsx", "xl/styles.xml"), /Aptos Narrow/);
+});
+
+test("a font set on part of the text, and empty lines between, reach every format", async () => {
+  const change = (text) =>
+    editsSchema.parse([{ section: 0, seen: 4, blocks: [{ type: "paragraph", runs: [{ text, font: "consolas", size: 2 }] }, { type: "paragraph", runs: [] }, { type: "paragraph", runs: [] }, { type: "paragraph", runs: [{ text: "Below" }] }, { type: "paragraph", runs: [] }] }]);
+  assert.throws(() => editsSchema.parse([{ section: 0, seen: 0, blocks: [{ type: "paragraph", runs: [{ text: "x", font: "x;}" }] }] }]));
+  const convert = (to) => convertFile(typeFor("md", to), MD, "a.md", { edits: change("Code words") });
+
+  const html = (await convert("html")).buffer.toString();
+  assert.match(html, /font-family: Consolas/);
+  assert.equal(html.match(/<p><br\/><\/p>/g).length, 2);
+  const word = await JSZip.loadAsync((await convert("docx")).buffer).then((zip) => zip.file("word/document.xml").async("string"));
+  assert.match(word, /w:ascii="Consolas"/);
+  const slides = await JSZip.loadAsync((await convert("pptx")).buffer).then((zip) => zip.file("ppt/slides/slide1.xml").async("string"));
+  assert.match(slides, /sz="2800"[\s\S]*?typeface="Consolas"/);
+  const pdf = await PDFDocument.load((await convert("pdf")).buffer);
+  const fonts = pdf.context.enumerateIndirectObjects().flatMap(([, o]) => (o.get?.(PDFName.of("BaseFont")) ? [String(o.get(PDFName.of("BaseFont")))] : []));
+  assert.ok(fonts.includes("/Courier") && fonts.includes("/Helvetica"));
+
+  const nothing = editsSchema.parse([{ section: 0, seen: 4, blocks: [{ type: "paragraph", runs: [] }] }]);
+  await assert.rejects(convertFile(typeFor("md", "html"), MD, "a.md", { edits: nothing }), /nothing to convert/);
 });

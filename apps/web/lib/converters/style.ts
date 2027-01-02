@@ -6,12 +6,25 @@
  * before styles existed.
  */
 export const FONTS = {
+  // What new Word, PowerPoint and Excel files start with.
+  aptos: { label: "Aptos", family: "Aptos", css: "Aptos, Calibri, 'Segoe UI', Arial, sans-serif" },
+  aptosDisplay: { label: "Aptos Display", family: "Aptos Display", css: "'Aptos Display', Aptos, Calibri, 'Segoe UI', Arial, sans-serif" },
+  aptosNarrow: { label: "Aptos Narrow", family: "Aptos Narrow", css: "'Aptos Narrow', 'Arial Narrow', Calibri, Arial, sans-serif" },
   arial: { label: "Arial", family: "Arial", css: "Arial, Helvetica, sans-serif" },
   calibri: { label: "Calibri", family: "Calibri", css: "Calibri, Carlito, sans-serif" },
-  verdana: { label: "Verdana", family: "Verdana", css: "Verdana, Geneva, sans-serif" },
-  georgia: { label: "Georgia", family: "Georgia", css: "Georgia, serif" },
-  times: { label: "Times New Roman", family: "Times New Roman", css: "'Times New Roman', Times, serif" },
+  cambria: { label: "Cambria", family: "Cambria", css: "Cambria, Caladea, Georgia, serif" },
+  centuryGothic: { label: "Century Gothic", family: "Century Gothic", css: "'Century Gothic', Questrial, Futura, sans-serif" },
+  comicSans: { label: "Comic Sans MS", family: "Comic Sans MS", css: "'Comic Sans MS', 'Comic Sans', cursive" },
+  consolas: { label: "Consolas", family: "Consolas", css: "Consolas, Inconsolata, Menlo, monospace" },
   courier: { label: "Courier New", family: "Courier New", css: "'Courier New', Courier, monospace" },
+  garamond: { label: "Garamond", family: "Garamond", css: "Garamond, 'EB Garamond', Georgia, serif" },
+  georgia: { label: "Georgia", family: "Georgia", css: "Georgia, serif" },
+  impact: { label: "Impact", family: "Impact", css: "Impact, 'Arial Narrow Bold', sans-serif" },
+  segoe: { label: "Segoe UI", family: "Segoe UI", css: "'Segoe UI', 'Open Sans', sans-serif" },
+  tahoma: { label: "Tahoma", family: "Tahoma", css: "Tahoma, Verdana, sans-serif" },
+  times: { label: "Times New Roman", family: "Times New Roman", css: "'Times New Roman', Times, serif" },
+  trebuchet: { label: "Trebuchet MS", family: "Trebuchet MS", css: "'Trebuchet MS', sans-serif" },
+  verdana: { label: "Verdana", family: "Verdana", css: "Verdana, Geneva, sans-serif" },
 } as const;
 export type FontKey = keyof typeof FONTS;
 export const FONT_KEYS = Object.keys(FONTS) as FontKey[];
@@ -69,8 +82,10 @@ export const STYLE_FIELDS: Record<StyledFormat, ReadonlySet<StyleField>> = {
 /** PDF carries its fonts with it, and these three are the ones built into every reader. */
 export const PDF_FONTS: FontKey[] = ["arial", "times", "courier"];
 export const fontsFor = (format: StyledFormat) => (format === "pdf" ? PDF_FONTS : FONT_KEYS);
-export const toPdfFont = (font: FontKey): FontKey =>
-  font === "courier" ? "courier" : font === "times" || font === "georgia" ? "times" : "arial";
+/** PDF readers call their own copy of Arial by another name. */
+export const fontLabel = (font: FontKey, format: string) => (format === "pdf" && font === "arial" ? "Helvetica" : FONTS[font].label);
+const SERIFS: FontKey[] = ["times", "georgia", "cambria", "garamond"];
+export const toPdfFont = (font: FontKey): "arial" | "times" | "courier" => (font === "courier" || font === "consolas" ? "courier" : SERIFS.includes(font) ? "times" : "arial");
 
 export const LINE_HEIGHT = { tight: 1.2, normal: 1.45, relaxed: 1.75 } as const;
 /** In points. */
@@ -79,6 +94,9 @@ export const PAGE_POINTS = { a4: [595, 842], letter: [612, 792] } as const;
 export const HTML_WIDTH = { narrow: "38rem", medium: "52rem", full: "none" } as const;
 /** Heading sizes as a multiple of body text, for levels 1 to 6. */
 export const HEADING_SCALE = [1.9, 1.5, 1.25, 1.1, 1, 1];
+export const LINK_COLOR = "#0563c1";
+/** Body text on a slide, and its title, in points. */
+export const SLIDE_POINTS = { text: 14, title: 26 } as const;
 
 export const DEFAULT_STYLE: OutputStyle = {
   font: "arial",
@@ -117,6 +135,28 @@ export const PLAIN_STYLE: OutputStyle = {
   pageSize: "letter",
   pageNumbers: false,
 };
+
+/** Plain Office files start the way Microsoft's own blank ones do. */
+const OFFICE_PLAIN: Record<string, Partial<OutputStyle>> = {
+  docx: { font: "aptos", fontSize: 12, textColor: "#000000", headingColor: "#0f4761", pageSize: "a4" },
+  pptx: { font: "aptos", textColor: "#000000", headingColor: "#000000" },
+  xlsx: { font: "aptosNarrow", textColor: "#000000", headingColor: "#000000" },
+  html: { font: "aptos" },
+};
+export const plainStyle = (format: string): OutputStyle => ({ ...PLAIN_STYLE, ...OFFICE_PLAIN[format] });
+
+/** In points, as in a blank Word document. */
+const WORD_HEADINGS = [20, 16, 14, 12, 12, 12];
+/** How a heading looks. Without a style, Word and PowerPoint have a font of their own for them. */
+export function headingLook(format: string, style: OutputStyle | null | undefined, level: number): { font: FontKey; points: number; bold: boolean } {
+  const office = !style && (format === "docx" || format === "pptx");
+  const { font, fontSize } = style ?? plainStyle(format);
+  return {
+    font: office ? "aptosDisplay" : font,
+    points: format === "pptx" ? SLIDE_POINTS.title : office ? WORD_HEADINGS[level - 1]! : fontSize * HEADING_SCALE[level - 1]!,
+    bold: !office,
+  };
+}
 
 export interface StylePreset {
   key: string;

@@ -8,7 +8,8 @@ import ColorPicker from "@/components/ui/ColorPicker";
 import Dropdown, { type DropdownOption } from "@/components/ui/Dropdown";
 import Segmented from "@/components/ui/Segmented";
 import { sixDigits } from "@/lib/color";
-import { FONTS, MAX_FONT_SIZE, MIN_FONT_SIZE, STYLE_FIELDS, fontsFor, type OutputStyle, type StyledFormat } from "@/lib/converters/style";
+import { MAX_FONT_SIZE, MIN_FONT_SIZE, STYLE_FIELDS, fontLabel, fontsFor, type OutputStyle, type StyledFormat } from "@/lib/converters/style";
+import { screenFont } from "@/lib/screenFonts";
 
 export function SelectField<T extends string>({ label, value, options, onChange }: {
   label: string;
@@ -102,7 +103,7 @@ export default function StyleFields({
           label="Font"
           value={style.font}
           onChange={set("font")}
-          options={fontsFor(format).map((key) => ({ ...option(key, format === "pdf" && key === "arial" ? "Helvetica" : FONTS[key].label), style: { fontFamily: FONTS[key].css } }))}
+          options={fontsFor(format).map((key) => ({ ...option(key, fontLabel(key, format)), style: { fontFamily: screenFont(key) } }))}
         />
         {has("fontSize") ? (
           <SelectField
