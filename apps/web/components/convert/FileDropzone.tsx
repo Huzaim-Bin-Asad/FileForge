@@ -114,28 +114,15 @@ export function SelectedFile({
   file,
   problem,
   onRemove,
-  disabled,
-  convertingTo,
 }: {
   file: File;
   problem?: string | null;
   onRemove: () => void;
-  disabled?: boolean;
-  /** While converting, the target extension, shown wiping over the sheet. */
-  convertingTo?: string;
 }) {
   return (
     <div className="flex items-center gap-4">
       <span className="drop-in relative shrink-0">
         <FormatIcon ext={getExtension(file.name) || "?"} />
-        {convertingTo ? (
-          <span aria-hidden="true">
-            <span className="morph">
-              <FormatIcon ext={convertingTo} />
-            </span>
-            <span className="morph-line" />
-          </span>
-        ) : null}
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold text-ink" title={file.name}>
@@ -151,7 +138,6 @@ export function SelectedFile({
       <button
         type="button"
         onClick={onRemove}
-        disabled={disabled}
         aria-label={`Remove ${file.name}`}
         className={iconButtonClass}
       >

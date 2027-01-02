@@ -19,6 +19,10 @@ Drop in a file, pick a target format, and get a converted copy back. Conversions
 
 Files can be up to 4 MB. Text and basic structure carry over; page layout, images and scanned pages do not. Each converter's page under `/tools` says what to expect.
 
+## Preview and editing
+
+Pressing Convert on the site opens a preview of the result on its own page (`/preview`), where the text, lists and tables can be changed before downloading. The browser sends back only the changes, and the server applies them to a fresh read of the file (`apps/web/lib/converters/edits.ts`). The file reaches that page through IndexedDB, never a link (`apps/web/lib/preview/store.ts`). PDFs don't record headings, lists or tables, so those are worked out from text size, weight and position (`pdfLayout.ts`). Very long documents are previewed in part and converted whole. The public API converts without a preview.
+
 ## Styles and templates
 
 Excel, Word, PDF, PowerPoint, HTML and EPUB output can be styled: fonts, colors, tables and page setup. Anyone can use a ready-made style. Customizing one, saving templates, and copying the look of an existing Excel, Word or PowerPoint file need an account. Markdown and text have no styling, and the public API always returns plain output.

@@ -1,5 +1,6 @@
 import { ConversionError } from "./errors";
 import { stripXmlIllegalChars } from "./pdf";
+import { sameLook } from "../runs";
 
 /**
  * What a file says, without its format. Readers (readers.ts) turn a file into
@@ -10,17 +11,42 @@ export interface Run {
   text: string;
   bold?: boolean;
   italic?: boolean;
+  underline?: boolean;
+  strike?: boolean;
+  /** Colors are "#rrggbb". */
+  color?: string;
+  highlight?: string;
+  /** Times the size of the text around it. */
+  size?: number;
   /** Only ever http(s) or mailto; see safeHref. */
   href?: string;
 }
 
+export type Align = "left" | "center" | "right";
+
+/** A checked PNG or JPEG. */
+export interface ImageFile {
+  data: Uint8Array;
+  format: "png" | "jpg";
+  /** In pixels. */
+  width: number;
+  height: number;
+}
+
 export type Block =
-  | { type: "heading"; level: number; runs: Run[] }
+  | { type: "heading"; level: number; runs: Run[]; align?: Align }
   /** `pre` keeps spacing exactly as written, for code. */
-  | { type: "paragraph"; runs: Run[]; pre?: boolean }
-  | { type: "item"; ordered: boolean; index: number; depth: number; runs: Run[] }
+  | { type: "paragraph"; runs: Run[]; pre?: boolean; align?: Align; quote?: boolean }
+  /** `checked` is set, true or false, for an entry in a checklist. */
+  | { type: "item"; ordered: boolean; index: number; depth: number; runs: Run[]; checked?: boolean }
   /** Rows are all the same length. `header` means the first row is headings. */
-  | { type: "table"; rows: string[][]; header: boolean };
+  | { type: "table"; rows: string[][]; header: boolean }
+  /** `width` is a percentage of the page's. */
+  | { type: "image"; file: ImageFile; width: number; align: Align; alt: string; caption: string }
+  /** A line across the page. */
+  | { type: "rule" }
+  /** What follows starts a new page or slide. */
+  | { type: "break" };
 
 /** A sheet, slide or chapter. A plain document is a single section. */
 export interface Section {
@@ -31,6 +57,9 @@ export interface Section {
 /** As deep as Word lists go. Without a limit, a hostile file's indents alone could fill memory. */
 export const MAX_DEPTH = 8;
 const MAX_CELLS = 2_000_000;
+
+/** What a block says, for those that say something. */
+export const runsOf = (block: Block): Run[] => ("runs" in block ? block.runs : block.type === "image" && block.caption ? [{ text: block.caption }] : []);
 
 export const plainText = (runs: Run[]) => runs.map((r) => r.text).join("");
 
@@ -53,7 +82,7 @@ export function tidyRuns(runs: Run[], pre = false): Run[] {
     if (!text) continue;
     atStart = /[ \n]$/.test(text);
     const last = out.at(-1);
-    if (last && last.bold === run.bold && last.italic === run.italic && last.href === run.href) last.text += text;
+    if (last && sameLook(last, run)) last.text += text;
     else out.push({ ...run, text });
   }
   while (out.length) {

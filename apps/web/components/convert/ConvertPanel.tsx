@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Download, Loader2, XCircle } from "lucide-react";
+import Alert from "@/components/ui/Alert";
 import Button, { iconButtonClass } from "@/components/ui/Button";
 import Card, { CardHeader } from "@/components/ui/Card";
 import Dropdown from "@/components/ui/Dropdown";
@@ -11,17 +12,10 @@ import FileDropzone, { SelectedFile } from "@/components/convert/FileDropzone";
 import TargetPicker from "@/components/convert/TargetPicker";
 import StylePicker from "@/components/templates/StylePicker";
 import { useStyleChoice } from "@/components/templates/useStyleChoice";
+import { useStartPreview } from "@/components/preview/useStartPreview";
 import { useFileChoice } from "@/components/convert/useFileChoice";
-import { requestConversion, saveBlob } from "@/lib/convert/client";
 import type { Template } from "@/lib/templates";
 import { FORMAT_NAMES } from "@/lib/tools";
-import {
-  addAttempt,
-  getServerSnapshot,
-  getSessionSnapshot,
-  patchAttempt,
-  subscribe,
-} from "@/lib/convert/attemptsStore";
 
 interface CollectionRef {
   id: string;
@@ -39,16 +33,6 @@ export interface ServerAttempt {
   createdAt: string;
 }
 
-interface Row {
-  key: string;
-  filename: string;
-  targetLabel: string;
-  status: "processing" | "completed" | "failed";
-  message?: string | null;
-  conversionId?: string | null;
-  time: number;
-}
-
 export default function ConvertPanel({
   sessionId,
   serverAttempts,
@@ -61,23 +45,18 @@ export default function ConvertPanel({
   templates?: Template[];
 }) {
   const router = useRouter();
-  const { file, select, targets, target, setTarget, problem } = useFileChoice();
+  const { file, select, restore, targets, target, setTarget, problem } = useFileChoice();
   const { choice, setChoice } = useStyleChoice(target?.targetExt);
   const [collectionId, setCollectionId] = useState("");
-  // In-flight attempts live in a module-level store keyed by session, not
-  // local state — a conversion started here keeps its entry even if the user
-  // navigates away and back before it finishes. See lib/convert/attemptsStore.
-  const attempts = useSyncExternalStore(
-    subscribe,
-    () => getSessionSnapshot(sessionId),
-    getServerSnapshot
-  );
+  const preview = useStartPreview((handoff) => {
+    restore(handoff.file, handoff.type);
+    setChoice(handoff.choice);
+    setCollectionId(handoff.collectionId ?? "");
+  });
 
-  const busy = attempts.some((a) => a.status === "processing");
-
-  // A conversion this page didn't start (it was reloaded, or another tab is
-  // working) can only finish on the server, so ask until it has.
-  const waitingOnServer = !busy && serverAttempts.some((a) => a.status === "processing");
+  // A conversion the preview page was left in the middle of finishes on the
+  // server, so ask until it has.
+  const waitingOnServer = serverAttempts.some((a) => a.status === "processing");
   useEffect(() => {
     if (!waitingOnServer) return;
     const timer = window.setInterval(() => {
@@ -85,21 +64,6 @@ export default function ConvertPanel({
     }, 3000);
     return () => window.clearInterval(timer);
   }, [waitingOnServer, router]);
-
-  // The server's rows are the record; local entries fill in what it can't
-  // show yet. A local entry drops out once its job appears server-side, and
-  // while one is still running (its job id not known yet) the server's
-  // in-progress rows are hidden so it isn't listed twice.
-  const rows = useMemo<Row[]>(() => {
-    const known = new Set(serverAttempts.map((a) => a.jobId));
-    const local: Row[] = attempts
-      .filter((a) => !a.jobId || !known.has(a.jobId))
-      .map((a) => ({ ...a, key: `local-${a.id}`, time: a.id }));
-    const server: Row[] = serverAttempts
-      .filter((a) => !(busy && a.status === "processing"))
-      .map((a) => ({ ...a, key: a.jobId, time: Date.parse(a.createdAt) }));
-    return [...local, ...server].sort((a, b) => b.time - a.time);
-  }, [attempts, serverAttempts, busy]);
 
   const collectionOptions = useMemo(
     () => [
@@ -109,36 +73,6 @@ export default function ConvertPanel({
     [collections]
   );
 
-  async function handleConvert() {
-    if (!file || !target || problem) return;
-    const id = Date.now();
-    addAttempt(sessionId, {
-      id,
-      filename: file.name,
-      targetLabel: target.targetLabel,
-      status: "processing",
-    });
-
-    const result = await requestConversion({ file, type: target.type, sessionId, collectionId, style: choice });
-    if (!result.ok) {
-      patchAttempt(sessionId, id, {
-        status: "failed",
-        message: result.message,
-        jobId: result.jobId,
-      });
-    } else {
-      saveBlob(result.blob, result.filename);
-      patchAttempt(sessionId, id, {
-        status: "completed",
-        jobId: result.jobId,
-        conversionId: result.conversionId,
-      });
-      select(null);
-    }
-    // Re-render the server-fetched session list and "Recent conversions".
-    router.refresh();
-  }
-
   return (
     <>
       <div className="dog-ear rounded-xl border border-line-strong bg-surface-elevated p-3 pt-8 sm:p-7 sm:pt-12">
@@ -146,20 +80,14 @@ export default function ConvertPanel({
           <FileDropzone onFileSelect={select} />
         ) : (
           <div className="flex flex-col gap-4 sm:gap-6">
-            <SelectedFile
-              file={file}
-              problem={problem}
-              onRemove={() => select(null)}
-              disabled={busy}
-              convertingTo={busy ? target?.targetExt : undefined}
-            />
+            <SelectedFile file={file} problem={problem} onRemove={() => select(null)} />
             {problem ? (
               <Button variant="secondary" onClick={() => select(null)} className="self-start">
                 Choose another file
               </Button>
             ) : (
               <>
-                <TargetPicker targets={targets} value={target} onChange={setTarget} disabled={busy} />
+                <TargetPicker targets={targets} value={target} onChange={setTarget} />
                 {target ? (
                   <StylePicker
                     format={target.targetExt}
@@ -167,7 +95,6 @@ export default function ConvertPanel({
                     onChange={setChoice}
                     templates={templates}
                     signedIn
-                    disabled={busy}
                   />
                 ) : null}
                 {collections.length > 0 && (
@@ -186,13 +113,15 @@ export default function ConvertPanel({
                     />
                   </div>
                 )}
-                <Button size="lg" loading={busy} disabled={!target} onClick={handleConvert}>
-                  {busy
-                    ? "Converting…"
-                    : target
-                      ? `Convert to ${FORMAT_NAMES[target.targetExt]}`
-                      : "Pick a format to continue"}
+                <Button
+                  size="lg"
+                  disabled={!target}
+                  loading={preview.starting}
+                  onClick={() => target && preview.start({ file, type: target.type, targetExt: target.targetExt, choice, sessionId, collectionId })}
+                >
+                  {target ? `Convert to ${FORMAT_NAMES[target.targetExt]}` : "Pick a format to continue"}
                 </Button>
+                {preview.error ? <Alert>{preview.error}</Alert> : null}
               </>
             )}
           </div>
@@ -201,12 +130,12 @@ export default function ConvertPanel({
 
       {/* Always mounted, so screen readers hear results as they are added. */}
       <div aria-live="polite">
-        {rows.length > 0 && (
+        {serverAttempts.length > 0 && (
           <Card>
             <CardHeader title="This session" />
             <ul className="-my-2 divide-y divide-line">
-              {rows.map((a) => (
-                <li key={a.key} className="row-in flex min-h-14 items-center gap-3 py-2">
+              {serverAttempts.map((a) => (
+                <li key={a.jobId} className="row-in flex min-h-14 items-center gap-3 py-2">
                   {a.status === "processing" ? (
                     <Loader2 className="h-5 w-5 shrink-0 animate-spin text-ember-deep" aria-hidden="true" />
                   ) : a.status === "completed" ? (

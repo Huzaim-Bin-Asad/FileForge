@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Copy, FileUp, Loader2, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Copy, FileUp, Loader2, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { FilePicker } from "@/components/convert/FileDropzone";
 import { FormatTag } from "@/components/convert/FormatIcon";
 import StyleEditor, { type EditedStyle } from "@/components/templates/StyleEditor";
@@ -13,7 +13,6 @@ import Button, { iconButtonClass } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/Card";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Menu from "@/components/ui/Menu";
-import Modal from "@/components/ui/Modal";
 import WorkspaceShell from "@/components/workspace/WorkspaceShell";
 import { messageOf, sendJson } from "@/lib/apiError";
 import { fetchWithAuth } from "@/lib/auth/fetchWithAuth";
@@ -99,13 +98,18 @@ export default function TemplatesManager({ templates }: { templates: Template[] 
   const [deleting, setDeleting] = useState<Template | null>(null);
   const [format, setFormat] = useState<StyledFormat>("xlsx");
 
+  function openDraft(next: Draft) {
+    setDraft(next);
+    window.scrollTo(0, 0);
+  }
+
   const actions = (
     <div className="flex flex-wrap justify-center gap-2">
-      <Button onClick={() => setDraft({ name: "", format: "xlsx", style: DEFAULT_STYLE })}>
+      <Button onClick={() => openDraft({ name: "", format: "xlsx", style: DEFAULT_STYLE })}>
         <Plus className="h-4.5 w-4.5" aria-hidden="true" />
         New template
       </Button>
-      <Button variant="secondary" onClick={() => setImporting(true)}>
+      <Button variant="secondary" aria-expanded={importing} onClick={() => setImporting((open) => !open)}>
         <FileUp className="h-4.5 w-4.5" aria-hidden="true" />
         From a file
       </Button>
@@ -120,12 +124,48 @@ export default function TemplatesManager({ templates }: { templates: Template[] 
     toast.success(`Saved ${name}`);
   }
 
+  if (draft) {
+    return (
+      <WorkspaceShell
+        title={draft.id ? "Edit template" : "New template"}
+        subtitle={draft.description ?? "A style for your converted files."}
+        action={
+          <Button variant="secondary" onClick={() => setDraft(null)}>
+            <ArrowLeft className="h-4.5 w-4.5" aria-hidden="true" />
+            All templates
+          </Button>
+        }
+      >
+        <StyleEditor initial={draft} chooseFormat={!draft.id} onSubmit={save} onCancel={() => setDraft(null)} />
+      </WorkspaceShell>
+    );
+  }
+
   return (
     <WorkspaceShell
       title="Templates"
       subtitle="Styles for your converted files. Pick one whenever you convert."
       action={templates.length > 0 ? actions : null}
     >
+      {importing ? (
+        <section aria-labelledby="from-file" className="mb-8 max-w-xl rounded-xl border border-line bg-surface-elevated p-4 sm:p-5">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 id="from-file" className="text-lg font-semibold text-ink">
+              Copy a file’s look
+            </h2>
+            <Button variant="ghost" size="sm" onClick={() => setImporting(false)}>
+              Close
+            </Button>
+          </div>
+          <FromFile
+            onRead={(next) => {
+              setImporting(false);
+              openDraft(next);
+            }}
+          />
+        </section>
+      ) : null}
+
       <section aria-labelledby="mine">
         <h2 id="mine" className="mb-3 text-lg font-semibold text-ink">
           Your templates
@@ -152,8 +192,8 @@ export default function TemplatesManager({ templates }: { templates: Template[] 
                     trigger={<MoreHorizontal className="h-5 w-5" aria-hidden="true" />}
                     triggerClassName={iconButtonClass}
                     items={[
-                      { label: "Edit", Icon: Pencil, onSelect: () => setDraft(t) },
-                      { label: "Duplicate", Icon: Copy, onSelect: () => setDraft({ name: copyName(t.name), format: t.format, style: t.style }) },
+                      { label: "Edit", Icon: Pencil, onSelect: () => openDraft(t) },
+                      { label: "Duplicate", Icon: Copy, onSelect: () => openDraft({ name: copyName(t.name), format: t.format, style: t.style }) },
                       { label: "Delete", Icon: Trash2, danger: true, onSelect: () => setDeleting(t) },
                     ]}
                   />
@@ -177,7 +217,7 @@ export default function TemplatesManager({ templates }: { templates: Template[] 
               label="Show for"
               value={format}
               options={STYLED_FORMATS.map((f) => ({ value: f, label: FORMAT_NAMES[f]! }))}
-              onChange={(next) => setFormat(next as StyledFormat)}
+              onChange={setFormat}
             />
           </div>
         </div>
@@ -194,7 +234,7 @@ export default function TemplatesManager({ templates }: { templates: Template[] 
                   size="sm"
                   className="mt-auto self-start"
                   aria-label={`Customize ${preset.name}`}
-                  onClick={() => setDraft({ name: copyName(preset.name), format, style })}
+                  onClick={() => openDraft({ name: copyName(preset.name), format, style })}
                 >
                   Customize
                 </Button>
@@ -203,25 +243,6 @@ export default function TemplatesManager({ templates }: { templates: Template[] 
           })}
         </ul>
       </section>
-
-      <Modal open={importing} onClose={() => setImporting(false)} title="Copy a file’s look" size="sm">
-        <FromFile
-          onRead={(next) => {
-            setImporting(false);
-            setDraft(next);
-          }}
-        />
-      </Modal>
-
-      <Modal
-        open={!!draft}
-        onClose={() => setDraft(null)}
-        title={draft?.id ? "Edit template" : "New template"}
-        description={draft?.description}
-        size="lg"
-      >
-        {draft ? <StyleEditor initial={draft} chooseFormat={!draft.id} submitLabel="Save template" onSubmit={save} /> : null}
-      </Modal>
 
       <ConfirmModal
         open={!!deleting}

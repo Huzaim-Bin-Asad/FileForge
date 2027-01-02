@@ -19,7 +19,7 @@ import "./globals.css";
  * refuses to execute those on the client (and warns about it).
  */
 const THEME_BOOT_SCRIPT = `(function(){try{
-  if(!/^\\/(dashboard|convert|history|collections|api-keys|profile)(\\/|$)/.test(location.pathname))return;
+  if(!/^\\/(dashboard|convert|history|collections|templates|preview|api-keys|profile)(\\/|$)/.test(location.pathname))return;
   var t=localStorage.getItem("ff-theme");
   if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t);
   var raw=localStorage.getItem("ff-appearance-colors");

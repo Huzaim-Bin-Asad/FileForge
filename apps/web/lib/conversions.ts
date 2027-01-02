@@ -3,6 +3,9 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { collections, conversions } from "@/lib/db/schema";
 import { convertFile, ConversionError } from "@/lib/converters";
+import type { ImageFile } from "@/lib/converters/document";
+import type { SectionEdit } from "@/lib/converters/edits";
+import type { ReadyExtras } from "@/lib/converters/extras";
 import type { OutputStyle } from "@/lib/converters/style";
 import type { ConvertedFile } from "@/lib/converters/types";
 import {
@@ -29,6 +32,12 @@ interface RunConversionInput {
   inputMimeType?: string | null;
   /** How the output should look. Plain when left out. */
   style?: OutputStyle | null;
+  /** Changes made in the preview. */
+  edits?: SectionEdit[] | null;
+  /** Pictures the edits put in, by id. */
+  images?: ReadonlyMap<string, ImageFile>;
+  /** A cover, headers and the like. May hold a password, so never log or store it. */
+  extras?: ReadyExtras | null;
 }
 
 interface RunConversionOutput {
@@ -194,6 +203,9 @@ export async function runConversion({
   filename,
   inputMimeType = null,
   style = null,
+  edits = null,
+  images,
+  extras = null,
 }: RunConversionInput): Promise<RunConversionOutput> {
   const jobId = userId
     ? await bestEffort("create", () =>
@@ -205,7 +217,7 @@ export async function runConversion({
 
   let result;
   try {
-    result = await convertFile(conversionType, buffer, filename, style);
+    result = await convertFile(conversionType, buffer, filename, { style, edits, images, extras });
   } catch (err) {
     if (jobId) {
       await bestEffort("fail", () =>

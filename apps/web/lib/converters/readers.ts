@@ -2,6 +2,7 @@ import ExcelJS from "exceljs";
 import JSZip from "jszip";
 import mammoth from "mammoth";
 import { type Block, type Run, type Section, plainText, pushTable, safeHref, tidyRuns } from "./document";
+import { layoutUnwrapper } from "./docxTables";
 import { readEpubChapters } from "./epub";
 import { ConversionError } from "./errors";
 import { markdownToBlocks } from "./markdownReader";
@@ -13,8 +14,10 @@ const decode = (buffer: Buffer) => buffer.toString("utf-8").replace(/^\uFEFF/, "
 async function readDocx(buffer: Buffer): Promise<Section[]> {
   // Pictures aren't carried over, so don't spend memory encoding them.
   const convertImage = mammoth.images.imgElement(async () => ({ src: "" }));
-  const { value } = await mammoth.convertToHtml({ buffer }, { convertImage });
-  return [{ blocks: htmlToBlocks(value) }];
+  // mammoth's types leave this option out.
+  const options = { convertImage, styleMap: ["p[style-name='Title'] => h1:fresh"], transformDocument: await layoutUnwrapper(buffer) };
+  const { value } = await mammoth.convertToHtml({ buffer }, options);
+  return [{ blocks: htmlToBlocks(value, { keepTables: true }) }];
 }
 
 function cellText(cell: ExcelJS.Cell): string {
@@ -206,6 +209,26 @@ async function readEpub(buffer: Buffer): Promise<Section[]> {
     .map(({ title, blocks, own }, i) => ({ blocks, title: own || (title && uses.get(title) === 1) ? title : `Chapter ${i + 1}` }));
 }
 
+/** Whether lines split at their gaps make a table, and not labels, a letter's heading or stray spaces. */
+function isTextTable(lines: string[], rows: string[][]): boolean {
+  const width = rows[0]!.length;
+  if (rows.length < 2 || width < 2) return false;
+  if (width === 2 && rows.filter((row) => row[0]!.trim().endsWith(":")).length > rows.length / 2) return false;
+  if (lines.every((line) => line.trim().includes("\t"))) return true;
+  if (width === 2 && rows.length < 3) return false;
+  if (rows.some((row) => row.length !== width)) return false;
+  // Columns made with spaces start, or end, in the same place on every line.
+  const edges = lines.map((line, r) => {
+    let at = 0;
+    return rows[r]!.map((cell) => {
+      const start = line.indexOf(cell, at);
+      at = start + cell.length;
+      return [start, at] as const;
+    });
+  });
+  return rows[0]!.every((_, c) => c === 0 || [0, 1].some((side) => edges.every((row) => Math.abs(row[c]![side]! - edges[0]![c]![side]!) <= 1)));
+}
+
 /** Blank lines separate paragraphs. Lines whose columns line up are a table. */
 function readTxt(buffer: Buffer): Section[] {
   const blocks: Block[] = [];
@@ -214,8 +237,7 @@ function readTxt(buffer: Buffer): Section[] {
     if (lines.length === 0) continue;
     // Two spaces after a full stop is a typing habit, not a column.
     const rows = lines.map((line) => line.trim().split(line.includes("\t") ? /\t/ : /(?<![.!?:]) {2,}/));
-    const tabbed = lines.every((line) => line.trim().includes("\t"));
-    if (lines.length > 1 && rows[0]!.length > 1 && (tabbed || rows.every((row) => row.length === rows[0]!.length))) {
+    if (isTextTable(lines, rows)) {
       pushTable(blocks, rows);
     } else {
       const runs = tidyRuns([{ text: lines.join("\n") }]);

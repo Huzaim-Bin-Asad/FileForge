@@ -12,8 +12,18 @@ const ROWS = [
 const PADDING = { narrow: "1rem", normal: "1.6rem", wide: "2.4rem" };
 const WIDTH = { narrow: "70%", medium: "86%", full: "100%" };
 
-/** Sample content in a style. Close to the real file, which may wrap text and size columns differently. */
-export default function StylePreview({ style, format }: { style: OutputStyle; format: StyledFormat }) {
+const TITLES: Record<StyledFormat, string> = {
+  xlsx: "Quarterly sales",
+  docx: "Spring newsletter",
+  pdf: "Spring newsletter",
+  pptx: "What we learned this spring",
+  html: "Spring newsletter",
+  epub: "Chapter one",
+};
+const BULLETS = ["Two new gardens opened", "Volunteers doubled since March", "Summer plans are underway"];
+
+/** Sample content of the format's own kind. Close to the real file, which may wrap text and size columns differently. */
+export default function StylePreview({ style, format, withTable = false }: { style: OutputStyle; format: StyledFormat; /** Show a table too, while its settings are open. */ withTable?: boolean }) {
   const has = (field: keyof OutputStyle) => STYLE_FIELDS[format].has(field);
   const size = has("fontSize") ? style.fontSize * 1.1 : 13;
   const line = `1px solid ${style.borderColor}`;
@@ -46,22 +56,38 @@ export default function StylePreview({ style, format }: { style: OutputStyle; fo
       }}
     >
       <div style={{ maxWidth: has("width") ? WIDTH[style.width] : undefined, margin: "0 auto" }}>
-        <p style={{ color: style.headingColor, fontWeight: 700, fontSize: sheet ? "1.3em" : "1.6em", lineHeight: 1.25 }}>Quarterly sales</p>
-        <p style={{ margin: "0.5em 0 0.8em" }}>Orders rose in every region this quarter.</p>
-        <table style={{ borderCollapse: "collapse", width: "100%" }}>
-          <tbody>
-            {ROWS.map((row, r) => (
-              <tr key={row[0]}>
-                {row.map((text) => (
-                  <td key={text} style={cell(r)}>
-                    {text}
-                    {sheet && style.filters && style.firstRowHeader && r === 0 ? <span style={{ float: "right", fontSize: "0.7em" }}>▼</span> : null}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <p style={{ color: style.headingColor, fontWeight: 700, fontSize: sheet ? "1.3em" : "1.7em", lineHeight: 1.25, marginBottom: "0.5em" }}>{TITLES[format]}</p>
+        {sheet ? null : (
+          <>
+            {format === "pptx" ? null : (
+              <>
+                <p>It has been a busy few months, and the first results are in. Here is what changed and what comes next.</p>
+                <p style={{ color: style.headingColor, fontWeight: 700, fontSize: "1.25em", lineHeight: 1.25, margin: "0.8em 0 0.3em" }}>Highlights</p>
+              </>
+            )}
+            <ul style={{ listStyle: "disc", paddingLeft: "1.4em", marginBottom: withTable ? "0.9em" : 0 }}>
+              {(format === "pptx" && withTable ? BULLETS.slice(0, 1) : BULLETS).map((text) => (
+                <li key={text}>{text}</li>
+              ))}
+            </ul>
+          </>
+        )}
+        {sheet || withTable ? (
+          <table style={{ borderCollapse: "collapse", width: "100%" }}>
+            <tbody>
+              {(format === "pptx" ? ROWS.slice(0, 3) : ROWS).map((row, r) => (
+                <tr key={row[0]}>
+                  {row.map((text) => (
+                    <td key={text} style={cell(r)}>
+                      {text}
+                      {sheet && style.filters && style.firstRowHeader && r === 0 ? <span style={{ float: "right", fontSize: "0.7em" }}>▼</span> : null}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : null}
         {has("pageNumbers") && style.pageNumbers ? <p style={{ textAlign: "center", fontSize: 9, marginTop: "1.5em" }}>1 / 3</p> : null}
       </div>
     </div>

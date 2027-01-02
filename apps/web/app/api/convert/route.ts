@@ -7,14 +7,18 @@ import { claimSession, isSessionId } from "@/lib/convertSessions";
 import { attachmentDisposition } from "@/lib/contentDisposition";
 import { CONVERSION_FAILED_MESSAGE } from "@/lib/apiError";
 import { checkRateLimit } from "@/lib/rateLimit";
-import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/uploadLimits";
+import { editsSchema } from "@/lib/converters/applyEdits";
+import type { SectionEdit } from "@/lib/converters/edits";
+import { readExtras, readImages } from "@/lib/converters/readExtras";
+import { targetFormat } from "@/lib/converters";
+import { MAX_REQUEST_BYTES, MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/uploadLimits";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
   const contentLength = Number(req.headers.get("content-length") ?? 0);
-  if (contentLength > MAX_UPLOAD_BYTES) {
+  if (contentLength > MAX_REQUEST_BYTES) {
     return NextResponse.json(
       { error: `That file is too large. FileForge accepts files up to ${MAX_UPLOAD_LABEL}.` },
       { status: 413 }
@@ -72,6 +76,25 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: CUSTOM_STYLE_LOGIN }, { status: 401 });
   }
 
+  let edits: SectionEdit[] | null = null;
+  const rawEdits = formData.get("edits");
+  if (rawEdits !== null) {
+    try {
+      edits = editsSchema.parse(JSON.parse(String(rawEdits)));
+    } catch {
+      return NextResponse.json({ error: "We couldn’t read your changes. Open the preview again and redo them." }, { status: 400 });
+    }
+  }
+
+  let images, extras;
+  try {
+    images = await readImages(formData.getAll("images"));
+    extras = await readExtras(formData.get("extras"), targetFormat(conversionType, file.name), images, formData.getAll("attachments"));
+  } catch (err) {
+    if (err instanceof ConversionError) return NextResponse.json({ error: err.message }, { status: err.status });
+    throw err;
+  }
+
   const inputBuffer = Buffer.from(await file.arrayBuffer());
 
   try {
@@ -87,6 +110,9 @@ export async function POST(req: NextRequest) {
       filename: file.name,
       inputMimeType: file.type,
       style: choice.style,
+      edits,
+      images,
+      extras,
     });
 
     const headers: Record<string, string> = {
