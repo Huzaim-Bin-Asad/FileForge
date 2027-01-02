@@ -76,15 +76,6 @@ export function stripInlineEmphasis(text: string): string {
     .replace(/_(.*?)_/g, "$1");
 }
 
-export function plainTextToMarkdown(text: string): string {
-  return text
-    .replace(/\r\n/g, "\n")
-    .split(/\n{2,}/)
-    .map((paragraph) => paragraph.trim())
-    .filter(Boolean)
-    .join("\n\n");
-}
-
 const HEADING_SIZES = [22, 18, 15, 13, 12, 11];
 
 export function markdownBlocksToRenderLines(blocks: MarkdownBlock[]): RenderLine[] {

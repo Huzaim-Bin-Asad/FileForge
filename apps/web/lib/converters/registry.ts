@@ -5,19 +5,12 @@ import { fitStyle, isStyledFormat, type OutputStyle } from "./style";
 import type { ConversionResult, ConvertedFile } from "./types";
 import {
   txtToPdf,
-  pdfToTxt,
   markdownToPdf,
-  pdfToMarkdown,
   htmlToPdf,
-  pdfToHtml,
   docxToPdf,
-  pdfToDocx,
   xlsxToPdf,
-  pdfToXlsx,
   pptxToPdf,
-  pdfToPptx,
   epubToPdf,
-  pdfToEpub,
   convertDocument,
   readForEditing,
 } from "./converters";
@@ -31,34 +24,40 @@ interface ConversionDefinition {
   handlers: Record<string, Handler>;
 }
 
+/** PDFs are read through the shared document model, so their tables and headings are kept. */
+const fromPdf =
+  (to: string): Handler =>
+  (buffer, filename) =>
+    convertDocument(buffer, filename, "pdf", to);
+
 const CONVERSION_REGISTRY: Record<string, ConversionDefinition> = {
   "txt-pdf": {
     supported: true,
-    handlers: { txt: txtToPdf, pdf: pdfToTxt },
+    handlers: { txt: txtToPdf, pdf: fromPdf("txt") },
   },
   "pdf-markdown": {
     supported: true,
-    handlers: { pdf: pdfToMarkdown, md: markdownToPdf },
+    handlers: { pdf: fromPdf("md"), md: markdownToPdf },
   },
   "pdf-html": {
     supported: true,
-    handlers: { pdf: pdfToHtml, html: htmlToPdf },
+    handlers: { pdf: fromPdf("html"), html: htmlToPdf },
   },
   "pdf-word": {
     supported: true,
-    handlers: { pdf: pdfToDocx, docx: docxToPdf },
+    handlers: { pdf: fromPdf("docx"), docx: docxToPdf },
   },
   "pdf-excel": {
     supported: true,
-    handlers: { pdf: pdfToXlsx, xlsx: xlsxToPdf },
+    handlers: { pdf: fromPdf("xlsx"), xlsx: xlsxToPdf },
   },
   "pdf-powerpoint": {
     supported: true,
-    handlers: { pdf: pdfToPptx, pptx: pptxToPdf },
+    handlers: { pdf: fromPdf("pptx"), pptx: pptxToPdf },
   },
   "epub-pdf": {
     supported: true,
-    handlers: { epub: epubToPdf, pdf: pdfToEpub },
+    handlers: { epub: epubToPdf, pdf: fromPdf("epub") },
   },
 };
 

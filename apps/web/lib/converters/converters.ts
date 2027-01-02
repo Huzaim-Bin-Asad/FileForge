@@ -1,18 +1,19 @@
-import { extractPdfText, renderLinesToPdf, textToPdfBuffer } from "./pdf";
-import { parseMarkdown, markdownBlocksToRenderLines, plainTextToMarkdown } from "./markdown";
-import { escapeHtml, htmlToPlainText } from "./html";
-import { extractDocxAsMarkdown, markdownToDocxBuffer } from "./word";
-import { xlsxToPdfBuffer, pdfToXlsxBuffer } from "./excel";
-import { pdfToPptxBuffer, pptxToPdfBuffer } from "./powerpoint";
+import { renderLinesToPdf, textToPdfBuffer } from "./pdf";
+import { parseMarkdown, markdownBlocksToRenderLines } from "./markdown";
+import { htmlToPlainText } from "./html";
+import { extractDocxAsMarkdown } from "./word";
+import { xlsxToPdfBuffer } from "./excel";
+import { pptxToPdfBuffer } from "./powerpoint";
 import { type Section, assertHasContent, plainText } from "./document";
 import { ConversionError } from "./errors";
 import { readPdf } from "./pdfReader";
 import { READERS } from "./readers";
+import { toSheetRows } from "./sheetRows";
 import type { OutputStyle } from "./style";
 import { WRITERS } from "./writers";
 import { applyEdits } from "./applyEdits";
 import type { SectionEdit } from "./edits";
-import { epubToPdfBuffer, pdfToEpubBuffer } from "./epub";
+import { epubToPdfBuffer } from "./epub";
 import type { ConversionResult } from "./types";
 
 function withExtension(filename: string, extension: string): string {
@@ -55,42 +56,16 @@ export async function txtToPdf(buffer: Buffer, filename: string): Promise<Conver
   return toResult(pdfBuffer, filename, "pdf");
 }
 
-export async function pdfToTxt(buffer: Buffer, filename: string): Promise<ConversionResult> {
-  const text = await extractPdfText(buffer);
-  return toResult(Buffer.from(text, "utf-8"), filename, "txt");
-}
-
 export async function markdownToPdf(buffer: Buffer, filename: string): Promise<ConversionResult> {
   const blocks = parseMarkdown(decodeText(buffer));
   const pdfBuffer = await renderLinesToPdf(markdownBlocksToRenderLines(blocks));
   return toResult(pdfBuffer, filename, "pdf");
 }
 
-export async function pdfToMarkdown(buffer: Buffer, filename: string): Promise<ConversionResult> {
-  const text = await extractPdfText(buffer);
-  const markdown = plainTextToMarkdown(text);
-  return toResult(Buffer.from(markdown, "utf-8"), filename, "md");
-}
-
 export async function htmlToPdf(buffer: Buffer, filename: string): Promise<ConversionResult> {
   const text = htmlToPlainText(decodeText(buffer));
   const pdfBuffer = await textToPdfBuffer(text);
   return toResult(pdfBuffer, filename, "pdf");
-}
-
-export async function pdfToHtml(buffer: Buffer, filename: string): Promise<ConversionResult> {
-  const text = await extractPdfText(buffer);
-  const paragraphs = text
-    .split(/\n{2,}/)
-    .map((paragraph) => paragraph.trim())
-    .filter(Boolean);
-
-  const body = paragraphs
-    .map((paragraph) => `<p>${escapeHtml(paragraph).replace(/\n/g, "<br />")}</p>`)
-    .join("\n");
-
-  const html = `<!doctype html>\n<html>\n<head><meta charset="utf-8" /><title>Converted document</title></head>\n<body>\n${body}\n</body>\n</html>\n`;
-  return toResult(Buffer.from(html, "utf-8"), filename, "html");
 }
 
 export async function docxToPdf(buffer: Buffer, filename: string): Promise<ConversionResult> {
@@ -100,21 +75,9 @@ export async function docxToPdf(buffer: Buffer, filename: string): Promise<Conve
   return toResult(pdfBuffer, filename, "pdf");
 }
 
-export async function pdfToDocx(buffer: Buffer, filename: string): Promise<ConversionResult> {
-  const text = await extractPdfText(buffer);
-  const markdown = plainTextToMarkdown(text);
-  const docxBuffer = await markdownToDocxBuffer(markdown);
-  return toResult(docxBuffer, filename, "docx");
-}
-
 export async function xlsxToPdf(buffer: Buffer, filename: string): Promise<ConversionResult> {
   const pdfBuffer = await xlsxToPdfBuffer(buffer);
   return toResult(pdfBuffer, filename, "pdf");
-}
-
-export async function pdfToXlsx(buffer: Buffer, filename: string): Promise<ConversionResult> {
-  const xlsxBuffer = await pdfToXlsxBuffer(buffer);
-  return toResult(xlsxBuffer, filename, "xlsx");
 }
 
 export async function pptxToPdf(buffer: Buffer, filename: string): Promise<ConversionResult> {
@@ -122,19 +85,9 @@ export async function pptxToPdf(buffer: Buffer, filename: string): Promise<Conve
   return toResult(pdfBuffer, filename, "pdf");
 }
 
-export async function pdfToPptx(buffer: Buffer, filename: string): Promise<ConversionResult> {
-  const pptxBuffer = await pdfToPptxBuffer(buffer);
-  return toResult(pptxBuffer, filename, "pptx");
-}
-
 export async function epubToPdf(buffer: Buffer, filename: string): Promise<ConversionResult> {
   const pdfBuffer = await epubToPdfBuffer(buffer);
   return toResult(pdfBuffer, filename, "pdf");
-}
-
-export async function pdfToEpub(buffer: Buffer, filename: string): Promise<ConversionResult> {
-  const epubBuffer = await pdfToEpubBuffer(buffer);
-  return toResult(epubBuffer, filename, "epub");
 }
 
 /**
@@ -166,12 +119,15 @@ function markHeaders(sections: Section[]): Section[] {
  * real ones, its short bold lines are taken as headings, the first as the title.
  */
 function findHeadings(sections: Section[]): Section[] {
-  if (sections.some((s) => s.blocks.some((b) => b.type === "heading"))) return sections;
+  const first = sections.find((s) => s.blocks.length)?.blocks[0];
+  // A title alone doesn't mean the rest are marked.
+  const title = first?.type === "heading" ? first : null;
+  if (sections.some((s) => s.blocks.some((b) => b.type === "heading" && b !== title))) return sections;
   const text = sections.flatMap((s) => s.blocks).flatMap((b) => (b.type === "table" ? [] : b.runs));
   const bold = plainText(text.filter((run) => run.bold)).length;
   // Bold throughout is a choice of font, not a set of headings.
   if (bold > plainText(text).length * 0.4) return sections;
-  let found = 0;
+  let found = title ? 1 : 0;
   return sections.map((section) => ({
     ...section,
     blocks: section.blocks.map((b, i) => {
@@ -200,15 +156,17 @@ async function readDocument(buffer: Buffer, from: string, to: string): Promise<S
   return sections;
 }
 
+/** Text going into a spreadsheet is put in rows and columns. A workbook already has its own. */
+const arrange = (sections: Section[], from: string, to: string) => (to === "xlsx" && from !== "xlsx" ? toSheetRows(sections) : sections);
+
 /** The same, with headings found where the file doesn't mark them. What the preview shows and its edits refer to. */
 export async function readForEditing(buffer: Buffer, from: string, to: string): Promise<Section[]> {
   const sections = await readDocument(buffer, from, to);
-  return from === "docx" || from === "html" ? findHeadings(sections) : sections;
+  return arrange(from === "docx" || from === "html" ? findHeadings(sections) : sections, from, to);
 }
 
 /**
- * Any pair that doesn't involve PDF, and every pair when there is a style or
- * edits to apply. Other conversions to and from PDF use the converters above.
+ * Every pair, except that plain conversions to PDF use the converters above.
  */
 export async function convertDocument(
   buffer: Buffer,
@@ -218,7 +176,7 @@ export async function convertDocument(
   { style, edits }: { style?: OutputStyle; edits?: SectionEdit[] } = {}
 ): Promise<ConversionResult> {
   // Plain API conversions keep the file's own structure.
-  let sections = await (style || edits ? readForEditing : readDocument)(buffer, from, to);
+  let sections = style || edits ? await readForEditing(buffer, from, to) : arrange(await readDocument(buffer, from, to), from, to);
   if (edits?.length) {
     sections = applyEdits(sections, edits);
     if (!sections.some((s) => s.blocks.length > 0 || s.title)) {

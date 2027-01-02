@@ -1,8 +1,7 @@
 import JSZip from "jszip";
 import { randomUUID } from "crypto";
-import { PDFParse } from "pdf-parse";
 import type { RenderLine } from "./types";
-import { assertHasText, renderLinesToPdf, stripXmlIllegalChars } from "./pdf";
+import { renderLinesToPdf, stripXmlIllegalChars } from "./pdf";
 import { escapeHtml, htmlToPlainText } from "./html";
 
 function parseAttrs(tag: string): Record<string, string> {
@@ -201,33 +200,4 @@ ${navItems}
   if (css) zip.file("OEBPS/style.css", css);
 
   return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
-}
-
-export async function pdfToEpubBuffer(buffer: Buffer): Promise<Buffer> {
-  const parser = new PDFParse({ data: buffer });
-  let chapters: EpubChapter[];
-
-  try {
-    const { pages } = await parser.getText();
-    assertHasText(pages);
-    chapters = pages.map((page, index) => {
-      const text = stripXmlIllegalChars(page.text).trim();
-      const paragraphs = text
-        .split(/\n{2,}/)
-        .map((paragraph) => paragraph.trim())
-        .filter(Boolean);
-      const body = (paragraphs.length ? paragraphs : [""])
-        .map((paragraph) => `  <p>${escapeHtml(paragraph).replace(/\n/g, "<br/>")}</p>`)
-        .join("\n");
-      return { title: `Page ${index + 1}`, body };
-    });
-  } finally {
-    await parser.destroy();
-  }
-
-  if (chapters.length === 0) {
-    chapters = [{ title: "Page 1", body: "  <p></p>" }];
-  }
-
-  return buildEpubBuffer(chapters);
 }

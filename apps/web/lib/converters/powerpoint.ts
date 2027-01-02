@@ -1,43 +1,6 @@
-import PptxGenJS from "pptxgenjs";
 import JSZip from "jszip";
-import { PDFParse } from "pdf-parse";
 import type { RenderLine } from "./types";
-import { assertHasText, renderLinesToPdf, stripXmlIllegalChars } from "./pdf";
-
-export async function pdfToPptxBuffer(buffer: Buffer): Promise<Buffer> {
-  const parser = new PDFParse({ data: buffer });
-  const pptx = new PptxGenJS();
-
-  try {
-    const { pages } = await parser.getText();
-    assertHasText(pages);
-
-    for (const page of pages) {
-      const slide = pptx.addSlide();
-      const text = stripXmlIllegalChars(page.text).trim();
-      slide.addText(text || " ", {
-        x: 0.5,
-        y: 0.4,
-        w: "90%",
-        h: "90%",
-        fontSize: 14,
-        align: "left",
-        valign: "top",
-        wrap: true,
-        autoFit: true,
-      });
-    }
-
-    if (pages.length === 0) {
-      pptx.addSlide();
-    }
-  } finally {
-    await parser.destroy();
-  }
-
-  const output = await pptx.write({ outputType: "nodebuffer" });
-  return output as Buffer;
-}
+import { renderLinesToPdf, stripXmlIllegalChars } from "./pdf";
 
 function decodeXmlEntities(text: string): string {
   return text
