@@ -9,6 +9,8 @@ import { plainText, sliceRuns } from "@/lib/runs";
 export interface BlockKeys {
   onSplit?: (before: Run[], after: Run[]) => void;
   onMerge?: (direction: "up" | "down") => void;
+  /** A slash typed in an empty line, which asks what else can go there. */
+  onSlash?: () => void;
 }
 
 /** Moves the cursor to the field before or after this one. */
@@ -36,6 +38,7 @@ export default function EditableText({
   onBlur,
   onSplit,
   onMerge,
+  onSlash,
   className,
   style,
 }: BlockKeys & {
@@ -59,6 +62,11 @@ export default function EditableText({
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     if (e.nativeEvent.isComposing) return;
     const field = e.currentTarget;
+    if (e.key === "/" && onSlash && !field.textContent) {
+      e.preventDefault();
+      onSlash();
+      return;
+    }
     if (e.key === "Enter" && (rich || onSplit)) {
       e.preventDefault();
       const at = selectionIn(field);
@@ -102,7 +110,12 @@ export default function EditableText({
       contentEditable={rich ? true : "plaintext-only"}
       spellCheck
       dangerouslySetInnerHTML={html}
-      onInput={(e) => onChange(toRuns(e.currentTarget))}
+      onInput={(e) => {
+        const field = e.currentTarget;
+        // Safari leaves a line break behind when the last letter goes, and then it isn't empty.
+        if (field.childNodes.length === 1 && field.firstChild instanceof HTMLBRElement) field.replaceChildren();
+        onChange(toRuns(field));
+      }}
       onBlur={onBlur}
       onKeyDown={onKeyDown}
       onPaste={(e) => {

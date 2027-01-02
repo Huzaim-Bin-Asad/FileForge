@@ -1,5 +1,7 @@
 import type { Run } from "@/lib/converters/document";
+import { LINK_COLOR } from "@/lib/converters/style";
 import { plainText } from "@/lib/runs";
+import { screenFont } from "@/lib/screenFonts";
 
 /** Between the text in an editable field and the document's runs. Browser only. */
 
@@ -7,17 +9,17 @@ const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;
 
 export function toHtml(runs: Run[]): string {
   return runs
-    .map(({ text, bold, italic, underline, strike, color, highlight, size, href }) => {
+    .map(({ text, bold, italic, underline, strike, color, highlight, font, size, href }) => {
       let html = escape(text);
       if (italic) html = `<i>${html}</i>`;
       if (bold) html = `<b>${html}</b>`;
       if (underline) html = `<u>${html}</u>`;
       if (strike) html = `<s>${html}</s>`;
-      const css = [color && `color:${color}`, highlight && `background-color:${highlight}`, size && `font-size:${size}em`].filter(Boolean).join(";");
-      const data = [color && `data-color="${color}"`, highlight && `data-highlight="${highlight}"`, size && `data-size="${size}"`].filter(Boolean).join(" ");
+      const css = [color && `color:${color}`, highlight && `background-color:${highlight}`, font && `font-family:${screenFont(font)}`, size && `font-size:${size}em`].filter(Boolean).join(";");
+      const data = [color && `data-color="${color}"`, highlight && `data-highlight="${highlight}"`, font && `data-font="${font}"`, size && `data-size="${size}"`].filter(Boolean).join(" ");
       if (css) html = `<span ${data} style="${css}">${html}</span>`;
       // A span, not a link: clicking has to put the cursor there.
-      return href ? `<span data-href="${escape(href)}" style="text-decoration:underline">${html}</span>` : html;
+      return href ? `<span data-href="${escape(href)}" style="color:${LINK_COLOR};text-decoration:underline;cursor:pointer">${html}</span>` : html;
     })
     .join("");
 }
@@ -38,7 +40,7 @@ export function toRuns(root: Node): Run[] {
         continue;
       }
       if (/^(DIV|P)$/.test(tag) && runs.length) runs.push({ text: "\n" });
-      const { href, color, highlight, size } = child.dataset;
+      const { href, color, highlight, font, size } = child.dataset;
       walk(child, {
         ...look,
         ...((tag === "B" || tag === "STRONG") && { bold: true }),
@@ -47,6 +49,7 @@ export function toRuns(root: Node): Run[] {
         ...((tag === "S" || tag === "STRIKE" || tag === "DEL") && { strike: true }),
         ...(color && { color }),
         ...(highlight && { highlight }),
+        ...(font && { font: font as Run["font"] }),
         ...(size && { size: Number(size) }),
         ...(href && { href }),
       });
