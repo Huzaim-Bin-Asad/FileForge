@@ -145,7 +145,7 @@ const PDF_RESULTS: Record<string, Result> = {
     view: <Word>{plain}</Word>,
     note: "The text is yours to edit. The heading’s size and the table’s lines are gone.",
   },
-  "pdf-xlsx": { view: <Grid />, note: "The ruled table becomes real cells. Text outside the table is left out." },
+  "pdf-xlsx": { view: <Grid />, note: "The ruled table becomes real cells, with the rest of the text in the rows above." },
   "pdf-pptx": {
     view: <Slide>{plain}</Slide>,
     note: "One slide per page, holding that page’s text. The table is now plain lines.",

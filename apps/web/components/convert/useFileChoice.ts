@@ -39,5 +39,11 @@ export function useFileChoice(preferredExt?: string) {
     setChosen(null);
   }
 
-  return { file, select, targets, target, setTarget: setChosen, problem };
+  /** Puts back a file that was already chosen, and its format. */
+  function restore(previous: File, type: string) {
+    setFile(previous);
+    setChosen(getTargetsForExtension(getExtension(previous.name)).find((t) => t.type === type) ?? null);
+  }
+
+  return { file, select, restore, targets, target, setTarget: setChosen, problem };
 }

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Shuffle } from "lucide-react";
 import Button from "@/components/ui/Button";
 import Alert from "@/components/ui/Alert";
+import ColorPicker from "@/components/ui/ColorPicker";
 import HexField from "@/components/settings/HexField";
 import { toast } from "@/lib/toast";
 import {
@@ -225,13 +226,7 @@ export default function AppearanceSettings({
                 {key}
               </p>
               <div className="flex items-start gap-2">
-                <input
-                  type="color"
-                  aria-label={`${key} color picker`}
-                  value={draftColors?.[key] ?? "#ffffff"}
-                  onChange={(e) => handleCustomChange(key, e.target.value)}
-                  className="h-10 w-10 shrink-0 cursor-pointer rounded-lg border border-line bg-transparent p-0.5"
-                />
+                <ColorPicker label={`${key} color picker`} value={draftColors?.[key] ?? "#ffffff"} onChange={(hex) => handleCustomChange(key, hex)} className="h-10 w-11 rounded-lg" />
                 <HexField
                   label={`${key} hex value`}
                   value={draftColors?.[key] ?? ""}

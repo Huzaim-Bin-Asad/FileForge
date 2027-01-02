@@ -36,41 +36,38 @@ type Details = Pick<Tool, "summary" | "kept" | "notKept">;
 /** Directions into and out of PDF, which each have a converter of their own. */
 const PDF_DETAILS: Record<string, Details> = {
   "pdf-docx": {
-    summary: "The text of the PDF as paragraphs you can edit.",
-    kept: ["All selectable text, in reading order", "Paragraph breaks"],
-    notKept: ["Images, columns, fonts and table layout", SCANS],
+    summary: "The PDF’s headings, paragraphs, lists and tables, ready to edit.",
+    kept: ["All selectable text, in reading order", "Headings, lists and tables, worked out from how the page is laid out"],
+    notKept: ["Images, fonts and the exact layout", SCANS],
   },
   "pdf-xlsx": {
-    summary: "Tables with ruled lines become rows and columns.",
-    kept: [
-      "Each table drawn with grid lines, on its own sheet",
-      "If no table is found, each page’s text on its own sheet",
-    ],
-    notKept: ["Text outside the tables, if the PDF has any tables", "Formulas, colors and number formats", SCANS],
+    summary: "Tables become rows and columns, and other text gets a row per line.",
+    kept: ["Each page on its own sheet", "Tables, numbered entries and “Name: value” lines in columns", "The rest of the text, in the rows around them"],
+    notKept: ["Formulas, colors and number formats", SCANS],
   },
   "pdf-pptx": {
-    summary: "One slide per page, with that page’s text on it.",
-    kept: ["The text of every page", "Page order"],
+    summary: "Slides made from each page’s text and tables.",
+    kept: ["The text and tables of every page", "Page order"],
     notKept: ["Images, backgrounds and text positions", SCANS],
   },
   "pdf-epub": {
-    summary: "An e-book with one chapter per page.",
-    kept: ["All selectable text", "A table of contents, one entry per page"],
+    summary: "An e-book with chapters taken from the PDF’s headings, or its pages.",
+    kept: ["All selectable text, with lists and tables", "A table of contents"],
     notKept: ["Images and the original cover", SCANS],
   },
   "pdf-html": {
-    summary: "A plain web page containing the PDF’s text.",
-    kept: ["All selectable text, in paragraphs", "Line breaks inside paragraphs"],
+    summary: "A plain web page with the PDF’s text and tables.",
+    kept: ["All selectable text, in paragraphs", "Headings, lists and tables"],
     notKept: ["Images, styles and links", SCANS],
   },
   "pdf-md": {
-    summary: "The PDF’s text as plain Markdown paragraphs.",
-    kept: ["All selectable text, in reading order", "Paragraph breaks"],
-    notKept: ["Headings and lists, which arrive as ordinary text", "Images", SCANS],
+    summary: "The PDF as Markdown, with its headings, lists and tables.",
+    kept: ["All selectable text, in reading order", "Headings, lists and tables"],
+    notKept: ["Images", SCANS],
   },
   "pdf-txt": {
-    summary: "Every selectable word, with nothing around it.",
-    kept: ["All selectable text, in reading order", "Line breaks"],
+    summary: "Every selectable word, with tables lined up in columns.",
+    kept: ["All selectable text, in reading order", "Tables, lined up with spaces"],
     notKept: ["Images and any formatting", SCANS],
   },
   "docx-pdf": {

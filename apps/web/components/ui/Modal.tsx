@@ -13,7 +13,7 @@ interface ModalProps {
   description?: string;
   children: ReactNode;
   /** Constrain the panel width. Default "md". */
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "lg";
 }
 
 const FOCUSABLE =
@@ -76,7 +76,7 @@ function Dialog({ onClose, title, description, children, size = "md" }: Omit<Mod
         tabIndex={-1}
         className={cn(
           "modal-panel relative max-h-[90dvh] w-full overflow-y-auto overscroll-contain rounded-t-xl border border-line bg-surface-elevated p-5 outline-none sm:rounded-xl sm:p-6",
-          size === "sm" ? "sm:max-w-sm" : "sm:max-w-lg"
+          size === "sm" ? "sm:max-w-sm" : size === "lg" ? "sm:max-w-4xl" : "sm:max-w-lg"
         )}
       >
         <div className="mb-4 flex items-start justify-between gap-4">

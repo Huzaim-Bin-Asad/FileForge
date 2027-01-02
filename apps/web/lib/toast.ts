@@ -1,6 +1,5 @@
 /**
- * A tiny external store for toast notifications, same shape as
- * lib/convert/attemptsStore.ts — a module-level singleton read via
+ * A tiny external store for toast notifications: a module-level singleton read via
  * useSyncExternalStore, so any client component can call `toast.success(...)`
  * without needing a provider or being inside a particular tree. <Toaster />
  * (components/ui/Toaster.tsx) is the one place that renders whatever's here;

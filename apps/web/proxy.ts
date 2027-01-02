@@ -19,22 +19,25 @@ export const config = {
     "/file-handling",
     "/privacy",
     "/cookies",
+    "/preview",
     "/dashboard/:path*",
     "/history/:path*",
     "/collections/:path*",
+    "/templates/:path*",
     "/convert/:path*",
     "/profile/:path*",
     "/api-keys/:path*",
     "/api/history/:path*",
     "/api/account/:path*",
     "/api/collections/:path*",
+    "/api/templates/:path*",
     "/api/conversions/:path*",
     "/api/keys/:path*",
   ],
 };
 
 /** Pages anyone can open. They are matched only so a signed-in visitor stays signed in. */
-const PUBLIC_PATH = /^\/($|tools(\/|$)|(docs|file-handling|privacy|cookies)$)/;
+const PUBLIC_PATH = /^\/($|tools(\/|$)|(docs|file-handling|privacy|cookies|preview)$)/;
 
 const cookieOptions = {
   httpOnly: true,

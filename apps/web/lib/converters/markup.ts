@@ -115,8 +115,50 @@ const BLOCK_TAGS = new Set(
 );
 const span = (attrs: string, name: string) => Math.min(Math.max(Number(attribute(attrs, name)) || 1, 1), 50);
 
-/** The headings, paragraphs, lists and tables of an HTML page. */
-export function htmlToBlocks(html: string): Block[] {
+/**
+ * For each table in order, whether it only arranges the page. Many pages and
+ * most emails are laid out with tables, and their text is not a table's.
+ */
+function findLayoutTables(html: string): boolean[] {
+  const tables: { layout: boolean; said: boolean; rows: number; width: number; cells: number; total: number; rich: number; isRich: boolean }[] = [];
+  const open: number[] = [];
+  for (const token of tokenize(html)) {
+    if (token.kind === "text") continue;
+    const { name } = token;
+    const table = tables[open.at(-1) ?? -1];
+    if (token.kind === "close") {
+      if (name === "table") open.pop();
+      continue;
+    }
+    if (name === "table") {
+      if (table) table.isRich = true;
+      open.push(tables.length);
+      const layout = /^(presentation|none)$/i.test(attribute(token.attrs, "role") ?? "");
+      tables.push({ layout, said: false, rows: 0, width: 0, cells: 0, total: 0, rich: 0, isRich: false });
+    } else if (!table) continue;
+    else if (name === "th" || name === "thead" || name === "caption") table.said = true;
+    if (!table || name === "table") continue;
+    if (name === "tr" || name === "td" || name === "th") {
+      // What the cell before this one held.
+      if (table.isRich) table.rich++;
+      table.isRich = false;
+    }
+    if (name === "tr") {
+      table.rows++;
+      table.cells = 0;
+    } else if (name === "td" || name === "th") {
+      table.total++;
+      table.cells += span(token.attrs, "colspan");
+      table.width = Math.max(table.width, table.cells);
+    } else if (/^(h[1-6]|ul|ol)$/.test(name)) table.isRich = true;
+  }
+  return tables.map((t) => t.layout || (!t.said && (t.rows < 2 || t.width < 2 || (t.rich + (t.isRich ? 1 : 0)) * 4 >= Math.max(t.total, 1))));
+}
+
+/** The headings, paragraphs, lists and tables of an HTML page. `keepTables` is for when the caller has already sorted them out. */
+export function htmlToBlocks(html: string, { keepTables = false } = {}): Block[] {
+  const layout = keepTables ? [] : findLayoutTables(html);
+  let seen = 0;
   const blocks: Block[] = [];
   let runs: Run[] = [];
   let heading = 0;
@@ -199,8 +241,10 @@ export function htmlToBlocks(html: string): Block[] {
 
     if (table) {
       if (name === "table") {
-        if (opening) table.nested++;
-        else if (table.nested > 0) table.nested--;
+        if (opening) {
+          table.nested++;
+          seen++;
+        } else if (table.nested > 0) table.nested--;
         else endTable();
       } else if (table.nested === 0 && name === "tr") {
         endRow();
@@ -232,7 +276,7 @@ export function htmlToBlocks(html: string): Block[] {
       const list = lists.at(-1);
       if (list) list.index++;
       marker = { ordered: list?.ordered ?? false, index: list?.index ?? 1, depth: Math.min(Math.max(0, lists.length - 1), MAX_DEPTH) };
-    } else if (name === "table" && opening) {
+    } else if (name === "table" && opening && !layout[seen++]) {
       table = { rows: [], row: null, cell: null, colspan: 1, rowspan: 1, covered: [], header: false, nested: 0 };
     }
   }

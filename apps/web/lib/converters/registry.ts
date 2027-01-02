@@ -1,22 +1,20 @@
 import { CONVERSION_PAIRS, normalizeExtension } from "./catalog";
 import { ConversionError } from "./errors";
+import { toPreview, type PreviewSection, type SectionEdit } from "./edits";
+import type { ImageFile } from "./document";
+import type { ReadyExtras } from "./extras";
+import { fitStyle, isStyledFormat, type OutputStyle } from "./style";
 import type { ConversionResult, ConvertedFile } from "./types";
 import {
   txtToPdf,
-  pdfToTxt,
   markdownToPdf,
-  pdfToMarkdown,
   htmlToPdf,
-  pdfToHtml,
   docxToPdf,
-  pdfToDocx,
   xlsxToPdf,
-  pdfToXlsx,
   pptxToPdf,
-  pdfToPptx,
   epubToPdf,
-  pdfToEpub,
   convertDocument,
+  readForEditing,
 } from "./converters";
 
 export { ConversionError };
@@ -28,34 +26,40 @@ interface ConversionDefinition {
   handlers: Record<string, Handler>;
 }
 
+/** PDFs are read through the shared document model, so their tables and headings are kept. */
+const fromPdf =
+  (to: string): Handler =>
+  (buffer, filename) =>
+    convertDocument(buffer, filename, "pdf", to);
+
 const CONVERSION_REGISTRY: Record<string, ConversionDefinition> = {
   "txt-pdf": {
     supported: true,
-    handlers: { txt: txtToPdf, pdf: pdfToTxt },
+    handlers: { txt: txtToPdf, pdf: fromPdf("txt") },
   },
   "pdf-markdown": {
     supported: true,
-    handlers: { pdf: pdfToMarkdown, md: markdownToPdf },
+    handlers: { pdf: fromPdf("md"), md: markdownToPdf },
   },
   "pdf-html": {
     supported: true,
-    handlers: { pdf: pdfToHtml, html: htmlToPdf },
+    handlers: { pdf: fromPdf("html"), html: htmlToPdf },
   },
   "pdf-word": {
     supported: true,
-    handlers: { pdf: pdfToDocx, docx: docxToPdf },
+    handlers: { pdf: fromPdf("docx"), docx: docxToPdf },
   },
   "pdf-excel": {
     supported: true,
-    handlers: { pdf: pdfToXlsx, xlsx: xlsxToPdf },
+    handlers: { pdf: fromPdf("xlsx"), xlsx: xlsxToPdf },
   },
   "pdf-powerpoint": {
     supported: true,
-    handlers: { pdf: pdfToPptx, pptx: pptxToPdf },
+    handlers: { pdf: fromPdf("pptx"), pptx: pptxToPdf },
   },
   "epub-pdf": {
     supported: true,
-    handlers: { epub: epubToPdf, pdf: pdfToEpub },
+    handlers: { epub: epubToPdf, pdf: fromPdf("epub") },
   },
 };
 
@@ -116,13 +120,49 @@ export function resolveConversionHandler(
   return { handler, sourceFormat };
 }
 
+/** For a pair already known to fit the file. */
+function direction(conversionType: string, sourceFormat: string) {
+  const from = normalizeExtension(sourceFormat);
+  const to = CONVERSION_PAIRS.find((pair) => pair.type === conversionType)!.extensions.find((ext) => ext !== from)!;
+  return { from, to };
+}
+
+/** What the file turns into, such as "pdf". Throws when the pair doesn't fit the file. */
+export const targetFormat = (conversionType: string, filename: string) => direction(conversionType, resolveConversionHandler(conversionType, filename).sourceFormat).to;
+
+/** What `convertFile` would put in the file, for showing and editing first. */
+export async function previewFile(conversionType: string, buffer: Buffer, filename: string): Promise<PreviewSection[]> {
+  const { sourceFormat } = resolveConversionHandler(conversionType, filename);
+  const { from, to } = direction(conversionType, sourceFormat);
+  return toPreview(await readForEditing(buffer, from, to));
+}
+
 export async function convertFile(
   conversionType: string,
   buffer: Buffer,
-  filename: string
+  filename: string,
+  {
+    style,
+    edits,
+    images,
+    extras,
+  }: {
+    /** Ignored for text and Markdown, which have no styling. */
+    style?: OutputStyle | null;
+    /** Changes made in the preview. An empty list still means "as previewed". */
+    edits?: SectionEdit[] | null;
+    /** Pictures the edits put in, by id. */
+    images?: ReadonlyMap<string, ImageFile>;
+    extras?: ReadyExtras | null;
+  } = {}
 ): Promise<ConvertedFile> {
   const { handler, sourceFormat } = resolveConversionHandler(conversionType, filename);
-  const result = await handler(buffer, filename);
+  const { from, to } = direction(conversionType, sourceFormat);
+  const look = style && isStyledFormat(to) ? fitStyle(style, to) : undefined;
+  const result =
+    look || edits || extras
+      ? await convertDocument(buffer, filename, from, to, { style: look, edits: edits ?? (extras ? [] : undefined), images, extras: extras ?? undefined })
+      : await handler(buffer, filename);
 
   return {
     ...result,

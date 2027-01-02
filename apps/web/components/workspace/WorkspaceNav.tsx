@@ -10,6 +10,7 @@ import {
   KeyRound,
   LayoutDashboard,
   LogOut,
+  Palette,
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
@@ -34,11 +35,12 @@ const CONVERT: NavItem = { href: "/convert", label: "Convert", Icon: ArrowLeftRi
 const DASHBOARD: NavItem = { href: "/dashboard", label: "Dashboard", Icon: LayoutDashboard };
 const HISTORY: NavItem = { href: "/history", label: "History", Icon: History };
 const COLLECTIONS: NavItem = { href: "/collections", label: "Collections", Icon: FolderOpen };
+const TEMPLATES: NavItem = { href: "/templates", label: "Templates", Icon: Palette };
 const API_KEYS: NavItem = { href: "/api-keys", label: "API keys", Icon: KeyRound };
 const SETTINGS: NavItem = { href: "/profile", label: "Settings", Icon: Settings };
 
-const SIDEBAR = [DASHBOARD, HISTORY, COLLECTIONS, API_KEYS, SETTINGS];
-/** Five is what fits a phone's width; API keys moves to the account menu. */
+const SIDEBAR = [DASHBOARD, HISTORY, COLLECTIONS, TEMPLATES, API_KEYS, SETTINGS];
+/** Five is what fits a phone's width; Templates and API keys move to the account menu. */
 const TAB_BAR = [DASHBOARD, HISTORY, CONVERT, COLLECTIONS, SETTINGS];
 
 function isActive(pathname: string, href: string) {
@@ -181,7 +183,7 @@ export function WorkspaceTopbar({ email }: { email: string }) {
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-surface-elevated px-4 lg:hidden">
       <Logo href="/dashboard" />
-      <AccountMenu email={email} extra={[{ label: API_KEYS.label, href: API_KEYS.href, Icon: KeyRound }]} />
+      <AccountMenu email={email} extra={[TEMPLATES, API_KEYS].map(({ label, href, Icon }) => ({ label, href, Icon }))} />
     </header>
   );
 }
