@@ -20,7 +20,7 @@ import Button, { ButtonLink, IconButton } from "@/components/ui/Button";
 import Segmented from "@/components/ui/Segmented";
 import { extrasFor, insertsFor, type Extras } from "@/lib/converters/extras";
 import { requestConversion, requestPreview, saveBlob } from "@/lib/convert/client";
-import { PLAIN_STYLE, isStyledFormat } from "@/lib/converters/style";
+import { isStyledFormat, plainStyle } from "@/lib/converters/style";
 import { getAssets, getDraft, getHandoff, putAsset, putDraft, putHandoff, removePreview, type Asset, type Handoff, type SavedDraft } from "@/lib/preview/store";
 import type { Template } from "@/lib/templates";
 import { FORMAT_NAMES } from "@/lib/tools";
@@ -325,7 +325,7 @@ function Editor({ id, handoff, draft: initial, assets: initialAssets, templates,
 
   const hasSetup = extrasFor(format).size > 0;
   const style = isStyledFormat(format) ? styleTiles(format, choice, templates).selected.style : null;
-  const styleNumbers = format === "pdf" && (style ?? PLAIN_STYLE).pageNumbers ? "center" : "none";
+  const styleNumbers = format === "pdf" && (style ?? plainStyle(format)).pageNumbers ? "center" : "none";
   return (
     <div className="flex min-h-dvh flex-col">
       <header ref={header} className="sticky top-0 z-30 border-b border-line bg-surface-elevated">
@@ -338,7 +338,7 @@ function Editor({ id, handoff, draft: initial, assets: initialAssets, templates,
               {file.name}
             </h1>
             <p className="truncate text-sm text-ink-muted">
-              {name} preview. {edited ? "Edited." : "Click any text to change it."}
+              {name} preview. {edited ? "Edited." : "Click anywhere and start typing."}
             </p>
           </div>
           <div ref={undoRef} className="flex flex-wrap items-center gap-2">
@@ -360,7 +360,7 @@ function Editor({ id, handoff, draft: initial, assets: initialAssets, templates,
             </Button>
           </div>
         </div>
-        {format === "xlsx" ? null : <EditorBar sections={sections} format={format} dispatch={edit} />}
+        {format === "xlsx" ? null : <EditorBar sections={sections} format={format} style={style} dispatch={edit} />}
         <div aria-live="polite">
           {error ? (
             <div className="px-3 pb-3 sm:px-5">
@@ -425,11 +425,13 @@ function Editor({ id, handoff, draft: initial, assets: initialAssets, templates,
           ) : (
             <StylePicker format={format} choice={choice} onChange={setChoice} templates={templates} signedIn={signedIn} returnTo={`/preview?id=${id}`} beforeLeaving={keep} shownIn={{ hasTables: sections.some((s) => s.blocks.some((b) => b.type === "table")) }} />
           )}
-          <p className="mt-4 text-sm text-ink-muted">Page breaks and column widths may differ a little in the real file. Your original isn’t touched.</p>
+          <p className="mt-4 text-sm text-ink-muted">
+            Page breaks and column widths may differ a little in the real file. {format === "docx" || format === "pptx" || format === "xlsx" ? "Office fonts this device doesn’t have are shown with a close match, and the file uses the real ones. " : ""}Your original isn’t touched.
+          </p>
         </aside>
         <main className="min-w-0 flex-1 px-2 py-4 sm:p-8" onPaste={onPaste} onDragOver={(e) => e.dataTransfer.types.includes("Files") && e.preventDefault()} onDrop={onDrop}>
           <EditorProvider value={editor}>
-            <DocumentEditor sections={sections} format={format} style={style} revision={draft.revision} caret={caret} extras={extras} numbers={extras.pageNumbers ?? styleNumbers} dispatch={edit} />
+            <DocumentEditor sections={sections} format={format} style={style} revision={draft.revision} caret={caret} started={draft.started?.after === sections ? draft.started.block : null} extras={extras} numbers={extras.pageNumbers ?? styleNumbers} dispatch={edit} />
           </EditorProvider>
         </main>
       </div>

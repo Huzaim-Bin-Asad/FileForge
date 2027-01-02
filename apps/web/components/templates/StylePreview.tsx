@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
-import { FONTS, LINE_HEIGHT, STYLE_FIELDS, type OutputStyle, type StyledFormat } from "@/lib/converters/style";
+import { LINE_HEIGHT, STYLE_FIELDS, type OutputStyle, type StyledFormat } from "@/lib/converters/style";
+import { screenFont } from "@/lib/screenFonts";
 import { cn } from "@/lib/utils";
 
 const ROWS = [
@@ -49,7 +50,7 @@ export default function StylePreview({ style, format, withTable = false }: { sty
       style={{
         background: has("background") ? style.background : "#ffffff",
         color: style.textColor,
-        fontFamily: FONTS[style.font].css,
+        fontFamily: screenFont(style.font),
         fontSize: size,
         lineHeight: has("spacing") ? LINE_HEIGHT[style.spacing] : 1.35,
         padding: has("margins") ? PADDING[style.margins] : "1.1rem",

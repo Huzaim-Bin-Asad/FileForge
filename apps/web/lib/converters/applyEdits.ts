@@ -3,13 +3,14 @@ import { type Block, type ImageFile, type Section, MAX_DEPTH, safeHref, tidyRuns
 import type { SectionEdit } from "./edits";
 import { ConversionError } from "./errors";
 import { stripXmlIllegalChars } from "./pdf";
+import { FONT_KEYS, type FontKey } from "./style";
 
 const index = z.number().int().min(0);
 const flag = z.boolean().optional();
 /** Ends up inside CSS and XML, so nothing but six hex digits gets through. */
 const color = z.string().regex(/^#[0-9a-f]{6}$/i).optional();
 const runs = z.array(
-  z.object({ text: z.string(), bold: flag, italic: flag, underline: flag, strike: flag, color, highlight: color, size: z.number().min(0.5).max(4).optional(), href: z.string().optional() })
+  z.object({ text: z.string(), bold: flag, italic: flag, underline: flag, strike: flag, color, highlight: color, font: z.enum(FONT_KEYS as [FontKey, ...FontKey[]]).optional(), size: z.number().min(0.25).max(10).optional(), href: z.string().optional() })
 );
 const align = z.enum(["left", "center", "right"]);
 const MAX_COLUMNS = 100;
@@ -48,7 +49,10 @@ function pickOnce<T>(originals: T[]): (i: number) => T {
   };
 }
 
-/** Puts changes made in the preview into a freshly read document. Blocks left empty are dropped. */
+/** An empty line, which someone can leave in for the space it takes. */
+export const isBlank = (block: Block) => block.type === "paragraph" && !block.runs.length;
+
+/** Puts changes made in the preview into a freshly read document. Empty lines stay, except at the end, and other blocks left empty are dropped. */
 export function applyEdits(sections: Section[], edits: SectionEdit[], images: ReadonlyMap<string, ImageFile> = new Map()): Section[] {
   const out = [...sections];
   const sectionAt = pickOnce(sections);
@@ -92,12 +96,14 @@ export function applyEdits(sections: Section[], edits: SectionEdit[], images: Re
         block.runs.map((run) => ({ ...run, href: safeHref(run.href) })),
         block.type === "paragraph" && block.pre
       );
-      return tidy.length ? [{ ...block, runs: tidy }] : [];
+      return tidy.length || (block.type === "paragraph" && !block.pre && !block.quote) ? [{ ...block, runs: tidy }] : [];
     });
+    blocks.push(...original.blocks.slice(edit.seen));
+    while (blocks.length && isBlank(blocks.at(-1)!)) blocks.pop();
     out[edit.section] = {
       // Only some sections have a title to change, such as sheets, slides and chapters.
       title: original.title === undefined ? undefined : edit.title === undefined ? original.title : stripXmlIllegalChars(edit.title).replace(/\s+/g, " ").trim(),
-      blocks: [...blocks, ...original.blocks.slice(edit.seen)],
+      blocks,
     };
   }
   return out;

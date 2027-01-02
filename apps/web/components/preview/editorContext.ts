@@ -7,6 +7,8 @@ export interface Place {
   section: number;
   block: number | null;
   side: "above" | "below";
+  /** Take the place of that block, which is an empty line. */
+  replace?: boolean;
 }
 
 interface EditorContext {

@@ -14,6 +14,9 @@ import { cn } from "@/lib/utils";
 const GRID = "1px solid #d9dedb";
 const MARK = "bg-[#f1f4f2] font-sans text-xs font-normal text-[#56605a] select-none";
 
+/** Empty rows shown after the last, to click and type in. */
+const SPARE_ROWS = 6;
+
 /** A to Z, then AA, AB and on. */
 function columnName(index: number): string {
   let name = "";
@@ -32,7 +35,7 @@ function InsertRow({ section, block, side, columns, dispatch }: { section: numbe
     <tbody>
       <tr>
         <td colSpan={columns + 1} className="px-2" style={{ border: GRID }}>
-          <InsertPanel place={{ section, block, side }} dispatch={dispatch} />
+          <InsertPanel place={{ section, block, side, replace: insertAt.replace }} dispatch={dispatch} />
         </td>
       </tr>
     </tbody>
@@ -59,10 +62,12 @@ const TextRow = memo(function TextRow({
   ...position
 }: Shared & BlockPosition & { block: DraftText; number: number; row: number; columns: number; caret: number | null }) {
   const { block, section, dispatch } = position;
+  const { setInsertAt } = useEditor();
+  const empty = block.type === "paragraph" && !plainText(block.runs);
   const heading = block.type === "heading";
   const mark = block.type === "item" ? (block.ordered ? `${block.index}.` : "•") : null;
   return (
-    <tbody className="group/block">
+    <tbody className="group/block" data-frame={block.id}>
       <tr>
         <RowMark row={row}>
           <BlockTools {...position} className="right-auto left-0" />
@@ -73,7 +78,9 @@ const TextRow = memo(function TextRow({
             <EditableText
               key={`${revision}-${block.rev ?? 0}`}
               runs={[{ text: plainText(block.runs) }]}
-              placeholder="Type here"
+              block={block.id}
+              placeholder={empty ? "Type here, or press / to add a table" : "Type here"}
+              onSlash={empty ? () => setInsertAt({ section, block: block.id, side: "below", replace: true }) : undefined}
               caret={caret}
               label={`${heading ? "Heading" : block.type === "item" ? "List item" : "Text"} ${number}, row ${row}`}
               onChange={(runs) => dispatch({ type: "text", section, block: block.id, runs })}
@@ -104,7 +111,7 @@ const TableRows = memo(function TableRows({
   const line = `1px solid ${look.borderColor}`;
   const unseen = block.totalRows - block.seen;
   return (
-    <tbody className="group/block">
+    <tbody className="group/block" data-frame={block.id}>
       {block.rows.slice(0, shown).map((r, i) => {
         const isHeader = header && i === 0;
         const Cell = isHeader ? "th" : "td";
@@ -159,11 +166,11 @@ const TableRows = memo(function TableRows({
 });
 
 /** One sheet as Excel shows it: lettered columns, numbered rows, and every line of text in a row. */
-export default function SheetGrid({ blocks, title, section, caret, ...shared }: Shared & { blocks: DraftBlock[]; title: string | undefined; caret: Caret | null }) {
+export default function SheetGrid({ blocks, title, section, caret, open, ...shared }: Shared & { /** Nothing is left out below, so more can be typed there. */ open: boolean; blocks: DraftBlock[]; title: string | undefined; caret: Caret | null }) {
   const columns = Math.max(1, ...blocks.map((b) => (b.type === "table" ? (b.rows[0]?.cells.length ?? 1) : 1)));
   // A title too long for the sheet's tab is written out in the first row.
   const rows: number[] = [];
-  blocks.reduce((row, block) => (rows.push(row), row + rowsIn(block)), title && title.length > 31 ? 2 : 1);
+  const end = blocks.reduce((row, block) => (rows.push(row), row + rowsIn(block)), title && title.length > 31 ? 2 : 1);
   return (
     <div className="overflow-x-auto pt-9">
       <table className="w-full" style={{ borderCollapse: "collapse" }}>
@@ -188,6 +195,22 @@ export default function SheetGrid({ blocks, title, section, caret, ...shared }: 
             </Fragment>
           );
         })}
+        {open ? (
+          <tbody aria-hidden="true">
+            {Array.from({ length: SPARE_ROWS }, (_, i) => (
+              <tr key={i}>
+                <td data-empty="" className={cn(MARK, "sticky left-0 z-10 py-[0.45em] text-center")} style={{ border: GRID }}>
+                  {end + i}
+                </td>
+                {Array.from({ length: columns }, (_, c) => (
+                  <td key={c} data-empty="" className="py-[0.35em]" style={{ border: GRID }}>
+                    &nbsp;
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        ) : null}
       </table>
     </div>
   );

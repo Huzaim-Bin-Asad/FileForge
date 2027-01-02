@@ -32,7 +32,8 @@ function toFont(name: string | undefined): FontKey | undefined {
   if (/georgia|garamond|palatino|book antiqua|baskerville|merriweather/.test(lower)) return "georgia";
   if (/times|cambria|serif|roman|century|didot|minion/.test(lower) && !/sans/.test(lower)) return "times";
   if (/verdana|tahoma|segoe|trebuchet/.test(lower)) return "verdana";
-  if (/calibri|carlito|aptos|candara|corbel/.test(lower)) return "calibri";
+  if (/aptos|bierstadt/.test(lower)) return "aptos";
+  if (/calibri|carlito|candara|corbel/.test(lower)) return "calibri";
   return "arial";
 }
 

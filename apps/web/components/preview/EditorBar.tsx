@@ -1,15 +1,18 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type Dispatch, type FormEvent } from "react";
-import { AlignCenter, AlignLeft, AlignRight, Baseline, Bold, Highlighter, IndentDecrease, IndentIncrease, Italic, Link2, Strikethrough, Underline, type LucideIcon } from "lucide-react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type Dispatch, type FormEvent } from "react";
+import { AlignCenter, AlignLeft, AlignRight, Baseline, Bold, ExternalLink, Highlighter, IndentDecrease, IndentIncrease, Italic, Link2, Pencil, Strikethrough, Underline, Unlink, type LucideIcon } from "lucide-react";
 import { MAX_DEPTH, hasText, kindOf, type DraftAction, type DraftSection, type DraftText, type TextKind } from "@/components/preview/draft";
 import { rewrite, selectIn, selectionIn, toRuns } from "@/components/preview/richText";
 import ColorPicker from "@/components/ui/ColorPicker";
 import Dropdown from "@/components/ui/Dropdown";
 import Button from "@/components/ui/Button";
+import Floating from "@/components/ui/Floating";
 import type { Align } from "@/lib/converters/document";
 import { insertsFor, markingFor } from "@/lib/converters/extras";
-import { applyLook, lookBetween, plainText, type Look } from "@/lib/runs";
+import { SLIDE_POINTS, fontLabel, fontsFor, headingLook, isStyledFormat, plainStyle, type FontKey, type OutputStyle } from "@/lib/converters/style";
+import { applyLook, lookBetween, plainText, sliceRuns, type Look } from "@/lib/runs";
+import { screenFont } from "@/lib/screenFonts";
 import { cn } from "@/lib/utils";
 
 const KINDS: Record<TextKind, string> = { text: "Text", title: "Title", heading: "Heading", subheading: "Subheading", bullets: "Bulleted list", numbers: "Numbered list", checklist: "Checklist", quote: "Quote" };
@@ -22,12 +25,11 @@ const MARKS: { mark: Mark; label: string; Icon: LucideIcon; command: string; key
   { mark: "underline", label: "Underline", Icon: Underline, command: "underline", key: "u" },
   { mark: "strike", label: "Strikethrough", Icon: Strikethrough, command: "strikeThrough" },
 ];
-const SIZES = [
-  { value: "0.85", label: "Small" },
-  { value: "1", label: "Normal" },
-  { value: "1.3", label: "Large" },
-  { value: "1.7", label: "Huge" },
-];
+/** In points, as Word lists them. */
+const SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48, 72];
+/** How far text can be from the size around it. */
+const SCALES = [0.3, 8] as const;
+const TYPED_LINK = "px-2.5 text-sm font-medium";
 const COLORS = [
   ["#c0392b", "Red"],
   ["#c2570c", "Orange"],
@@ -68,7 +70,7 @@ interface Spot {
   to: number;
 }
 
-function BarButton({ label, Icon, pressed, expanded, disabled, onClick }: { label: string; Icon: LucideIcon; pressed?: boolean; expanded?: boolean; disabled?: boolean; onClick: () => void }) {
+function BarButton({ label, Icon, pressed, expanded, disabled, onClick, children }: { label: string; Icon: LucideIcon; pressed?: boolean; expanded?: boolean; disabled?: boolean; onClick: () => void; /** Words next to the icon, for what is hard to guess from it. */ children?: string }) {
   return (
     <button
       type="button"
@@ -78,21 +80,26 @@ function BarButton({ label, Icon, pressed, expanded, disabled, onClick }: { labe
       aria-expanded={expanded}
       disabled={disabled}
       onClick={onClick}
-      className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-md text-ink enabled:hover:bg-hover disabled:opacity-35", (pressed || expanded) && "bg-ember-soft text-ember-deep")}
+      className={cn("inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-md text-ink enabled:hover:bg-hover disabled:opacity-35", children ? TYPED_LINK : "w-9", (pressed || expanded) && "bg-ember-soft text-ember-deep")}
     >
       <Icon className="h-4 w-4" aria-hidden="true" />
+      {children}
     </button>
   );
 }
 
 /** Changes how the selected text, or the paragraph with the cursor in it, looks. */
-export default function EditorBar({ sections, format, dispatch }: { sections: DraftSection[]; format: string; dispatch: Dispatch<DraftAction> }) {
+export default function EditorBar({ sections, format, style, dispatch }: { sections: DraftSection[]; format: string; /** Null for plain output. */ style: OutputStyle | null; dispatch: Dispatch<DraftAction> }) {
   const marking = markingFor(format);
   const kinds = insertsFor(format).filter((kind): kind is TextKind => kind in KINDS);
   const spot = useRef<Spot | null>(null);
   const [blockId, setBlockId] = useState<number | null>(null);
   const [look, setLook] = useState<Look>({});
   const [open, setOpen] = useState<"color" | "highlight" | "link" | null>(null);
+  /** The link the cursor is in, and whether any text is selected. */
+  const [link, setLink] = useState<HTMLElement | null>(null);
+  const [selecting, setSelecting] = useState(false);
+  const linkAnchor = useMemo(() => ({ current: link }), [link]);
 
   const section = sections.findIndex((s) => s.blocks.some((b) => b.id === blockId));
   const found = sections[section]?.blocks.find((b) => b.id === blockId);
@@ -107,12 +114,16 @@ export default function EditorBar({ sections, format, dispatch }: { sections: Dr
       if (active?.closest("main")) {
         spot.current = null;
         setBlockId(null);
+        setLink(null);
       }
       return;
     }
     const at = selectionIn(field);
     if (!at) return;
     spot.current = { field, ...at };
+    const inside = window.getSelection()?.anchorNode?.parentElement?.closest<HTMLElement>("[data-href]");
+    setLink(at.from === at.to && inside && field.contains(inside) ? inside : null);
+    setSelecting(at.from !== at.to);
     setBlockId(Number(field.dataset.block));
     const next = lookBetween(toRuns(field), at.from, at.to);
     setLook((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next));
@@ -154,6 +165,24 @@ export default function EditorBar({ sections, format, dispatch }: { sections: Dr
     setLook(lookBetween(toRuns(field), now.from, now.to));
   }
 
+  /** Puts a new link where the cursor is, without touching the text around it. */
+  function insertLink(text: string, href: string) {
+    const now = current();
+    if (!now) return;
+    const { field, from, to } = now;
+    const runs = toRuns(field);
+    const added = { ...lookBetween(runs, from, to), text, href };
+    dispatch({ type: "pause" });
+    rewrite(field, [...sliceRuns(runs, 0, from), added, ...sliceRuns(runs, to)]);
+    dispatch({ type: "pause" });
+    selectIn(field, from + text.length);
+  }
+  function removeLink() {
+    apply({ href: undefined }, { range: linkAround(current()), refocus: true });
+    setOpen(null);
+    setLink(null);
+  }
+
   function toggle(mark: Mark) {
     const now = current();
     if (!now) return;
@@ -169,8 +198,15 @@ export default function EditorBar({ sections, format, dispatch }: { sections: Dr
 
   const onShortcut = useEffectEvent((e: KeyboardEvent) => {
     if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
+    const inText = (document.activeElement as HTMLElement | null)?.closest("main [data-block]");
+    if (e.key.toLowerCase() === "k" && inText && marking !== "none") {
+      e.preventDefault();
+      setLink(null);
+      setOpen("link");
+      return;
+    }
     const found = MARKS.find((m) => m.key === e.key.toLowerCase());
-    if (!found || !(document.activeElement as HTMLElement | null)?.closest("main [data-block]")) return;
+    if (!found || !inText) return;
     e.preventDefault();
     if (marking === "full" || (marking === "basic" && found.mark !== "underline")) toggle(found.mark);
   });
@@ -185,6 +221,14 @@ export default function EditorBar({ sections, format, dispatch }: { sections: Dr
   const canAlign = block && block.type !== "item" && !(block.type === "paragraph" && block.pre);
   const align = (block && block.type !== "item" && block.align) || "left";
   const swatches = open === "color" ? COLORS : HIGHLIGHTS;
+  // What the style gives this text, which a change is measured against.
+  const level = block?.type === "heading" ? headingLook(format, style, block.level) : null;
+  const base = {
+    font: level?.font ?? (style ?? plainStyle(format)).font,
+    points: level?.points ?? (format === "pptx" ? SLIDE_POINTS.text : (style ?? plainStyle(format)).fontSize),
+  };
+  const points = Math.round(base.points * (look.size ?? 1) * 2) / 2;
+  const sizes = [...new Set([...SIZES.filter((size) => size / base.points >= SCALES[0] && size / base.points <= SCALES[1]), points])].sort((a, b) => a - b);
   const openColor = open === "color" || open === "highlight" ? open : null;
 
   return (
@@ -193,7 +237,7 @@ export default function EditorBar({ sections, format, dispatch }: { sections: Dr
       aria-label="Text formatting"
       // Keeps the selection while a button is clicked.
       onMouseDown={(e) => {
-        if (!(e.target as HTMLElement).closest("input")) e.preventDefault();
+        if (!(e.target as HTMLElement).closest("input, a")) e.preventDefault();
       }}
       onKeyDown={(e) => {
         if (e.key === "Escape") setOpen(null);
@@ -210,28 +254,39 @@ export default function EditorBar({ sections, format, dispatch }: { sections: Dr
           onChange={(kind) => dispatch({ type: "become", ...target, kind, at: current()?.to })}
           className="mr-1 w-36 shrink-0"
         />
-        {marking === "full" ? (
-          <Dropdown
-            size="sm"
-            label="Text size"
-            disabled={off}
-            value={String(look.size ?? 1)}
-            options={SIZES.map((size) => ({ ...size, style: { fontSize: `${Number(size.value) * 0.875}rem` } }))}
-            onChange={(size) => apply({ size: size === "1" ? undefined : Number(size) }, { refocus: true })}
-            className="mr-1 w-25 shrink-0"
-          />
-        ) : null}
         {marks.map(({ mark, label, Icon }) => (
-          // Headings are bold already.
-          <BarButton key={mark} label={label} Icon={Icon} pressed={!off && !!look[mark]} disabled={off || (mark === "bold" && block?.type === "heading")} onClick={() => toggle(mark)} />
+          // Headings in a style are bold already.
+          <BarButton key={mark} label={label} Icon={Icon} pressed={!off && !!look[mark]} disabled={off || (mark === "bold" && !!level?.bold)} onClick={() => toggle(mark)} />
         ))}
-        {marking === "full" ? (
+        {marking !== "none" ? (
+          <BarButton label="Link" Icon={Link2} expanded={open === "link"} disabled={off} onClick={() => setOpen(open === "link" ? null : "link")}>
+            Link
+          </BarButton>
+        ) : null}
+        {marking === "full" && isStyledFormat(format) ? (
           <>
+            <Dropdown<FontKey>
+              size="sm"
+              label="Font"
+              disabled={off}
+              value={look.font ?? base.font}
+              options={[...new Set([base.font, ...fontsFor(format)])].map((font) => ({ value: font, label: fontLabel(font, format), style: { fontFamily: screenFont(font) } }))}
+              onChange={(font) => apply({ font: font === base.font ? undefined : font }, { refocus: true })}
+              className="mx-1 w-40 shrink-0"
+            />
+            <Dropdown
+              size="sm"
+              label="Text size"
+              disabled={off}
+              value={String(points)}
+              options={sizes.map((size) => ({ value: String(size), label: String(size) }))}
+              onChange={(size) => apply({ size: Number(size) === base.points ? undefined : Math.round((Number(size) / base.points) * 1e4) / 1e4 }, { refocus: true })}
+              className="mr-1 w-18 shrink-0"
+            />
             <BarButton label="Text color" Icon={Baseline} expanded={open === "color"} disabled={off} onClick={() => setOpen(open === "color" ? null : "color")} />
             <BarButton label="Highlight" Icon={Highlighter} expanded={open === "highlight"} disabled={off} onClick={() => setOpen(open === "highlight" ? null : "highlight")} />
           </>
         ) : null}
-        {marking !== "none" ? <BarButton label="Link" Icon={Link2} expanded={open === "link"} disabled={off} onClick={() => setOpen(open === "link" ? null : "link")} /> : null}
         {marking === "full" ? (
           <>
             <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-line" />
@@ -276,16 +331,27 @@ export default function EditorBar({ sections, format, dispatch }: { sections: Dr
         <LinkRow
           key={`${blockId}-${look.href ?? ""}`}
           href={look.href}
-          onRemove={() => {
-            apply({ href: undefined }, { range: linkAround(current()) });
-            setOpen(null);
-          }}
-          onApply={(href) => {
+          asksText={!selecting && !look.href}
+          onRemove={removeLink}
+          onApply={(href, text) => {
             const now = current();
-            apply({ href }, now && now.from === now.to && look.href ? { range: linkAround(now) } : undefined);
+            if (!selecting && !look.href) insertLink(text, href);
+            else apply({ href }, { range: now && now.from === now.to ? linkAround(now) : undefined, refocus: true });
             setOpen(null);
           }}
         />
+      ) : null}
+
+      {link?.isConnected && look.href && open !== "link" && !off ? (
+        <Floating key={look.href} anchor={linkAnchor} onDismiss={() => setLink(null)} role="group" aria-label="Link" onMouseDown={(e) => e.preventDefault()} className="flex items-center gap-1 p-1 text-sm">
+          <a href={look.href} target="_blank" rel="noopener noreferrer" title={look.href} className="flex min-h-9 max-w-64 min-w-0 items-center gap-1.5 rounded-md px-2.5 font-medium text-ember-deep underline underline-offset-3 hover:bg-hover">
+            <span className="truncate">{look.href.replace(/^(https?:\/\/|mailto:)/, "")}</span>
+            <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="sr-only">(opens in a new tab)</span>
+          </a>
+          <BarButton label="Change link" Icon={Pencil} onClick={() => setOpen("link")} />
+          <BarButton label="Remove link" Icon={Unlink} onClick={removeLink} />
+        </Floating>
       ) : null}
     </div>
   );
@@ -306,13 +372,16 @@ function linkAround(spot: Spot | null): { from: number; to: number } | undefined
   return found;
 }
 
-function LinkRow({ href, onApply, onRemove }: { href?: string; onApply: (href: string) => void; onRemove: () => void }) {
+const LINK_FIELD = "min-h-9 min-w-0 flex-1 basis-44 rounded-md border border-line-strong bg-surface-elevated px-2.5 text-base text-ink placeholder:text-ink-muted focus:outline-2 focus:outline-ember-deep sm:max-w-xs sm:text-sm";
+
+function LinkRow({ href, asksText, onApply, onRemove }: { href?: string; /** Nothing is selected to turn into the link. */ asksText: boolean; onApply: (href: string, text: string) => void; onRemove: () => void }) {
   const [text, setText] = useState(href ?? "");
+  const [words, setWords] = useState("");
   const [error, setError] = useState(false);
   function submit(e: FormEvent) {
     e.preventDefault();
     const link = toLink(text);
-    if (link) onApply(link);
+    if (link) onApply(link, words.trim() || text.trim());
     else setError(true);
   }
   return (
@@ -335,8 +404,9 @@ function LinkRow({ href, onApply, onRemove }: { href?: string; onApply: (href: s
           setText(e.target.value);
           setError(false);
         }}
-        className="min-h-9 min-w-0 flex-1 basis-52 rounded-md border border-line-strong bg-surface-elevated px-2.5 text-base text-ink placeholder:text-ink-muted focus:outline-2 focus:outline-ember-deep sm:max-w-sm sm:text-sm"
+        className={LINK_FIELD}
       />
+      {asksText ? <input aria-label="Text to show" placeholder="Text to show (optional)" value={words} onChange={(e) => setWords(e.target.value)} className={LINK_FIELD} /> : null}
       <Button size="sm" type="submit" className="min-h-9">
         {href ? "Change link" : "Add link"}
       </Button>

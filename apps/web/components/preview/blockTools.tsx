@@ -29,9 +29,10 @@ import { cn } from "@/lib/utils";
 export const STEP = 100;
 /** Keeps the cursor clear of the header and the block's actions. Scroll padding on the page would also move it when the header or sidebar gets focus. */
 export const CLEAR = "scroll-mt-[calc(var(--editor-top,0px)+3rem)]";
-export const FIELD =
-  CLEAR +
-  " rounded-sm hover:outline-1 hover:outline-dashed hover:outline-current focus:outline-2 focus:outline-offset-2 focus:outline-ember-deep empty:before:pointer-events-none empty:before:opacity-55 empty:before:content-[attr(data-placeholder)]";
+const HINT = " empty:before:pointer-events-none empty:before:opacity-55 empty:before:content-[attr(data-placeholder)]";
+export const FIELD = CLEAR + " rounded-sm hover:outline-1 hover:outline-dashed hover:outline-current focus:outline-2 focus:outline-offset-2 focus:outline-ember-deep" + HINT;
+/** For lines of a page, which should feel like paper and not like a form. */
+export const LINE = CLEAR + " rounded-sm focus:outline-1 focus:outline-offset-4 focus:outline-ember-deep/35" + HINT;
 
 export interface Shared {
   section: number;
@@ -98,7 +99,7 @@ export function BlockTools({ block, section, name, isFirst, isLast, dispatch, ce
         if (!(e.target as HTMLElement).closest("[draggable]")) e.preventDefault();
       }}
       className={cn(
-        "pointer-events-none absolute right-0 bottom-full z-10 mb-1 flex w-max gap-0.5 rounded-lg border border-line bg-surface-elevated p-0.5 font-sans opacity-0 shadow-lg transition-opacity group-focus-within/block:pointer-events-auto group-focus-within/block:opacity-100",
+        "pointer-events-none absolute right-0 bottom-full z-10 mb-1 flex w-max gap-0.5 rounded-lg border border-line bg-surface-elevated p-0.5 font-sans opacity-0 shadow-lg transition-opacity group-focus-within/block:pointer-events-auto group-focus-within/block:opacity-100 in-data-typing:opacity-0!",
         className
       )}
     >
@@ -168,7 +169,7 @@ export function BlockFrame({ children, focusable, cell, className, onFocus, ...p
   const [over, setOver] = useState<"above" | "below" | null>(null);
   const openSide = insertAt?.section === section && insertAt.block === block.id ? insertAt.side : null;
   const takesPictures = insertsFor(format).includes("image");
-  const panel = openSide ? <InsertPanel key={openSide} place={{ section, block: block.id, side: openSide }} dispatch={dispatch} /> : null;
+  const panel = openSide ? <InsertPanel key={openSide} place={{ section, block: block.id, side: openSide, replace: insertAt?.replace }} dispatch={dispatch} /> : null;
 
   function onDragOver(e: DragEvent) {
     const files = takesPictures && e.dataTransfer.types.includes("Files");
@@ -198,6 +199,7 @@ export function BlockFrame({ children, focusable, cell, className, onFocus, ...p
     <>
       {openSide === "above" ? panel : null}
       <div
+        data-frame={block.id}
         className={cn("group/block relative", className)}
         onFocus={onFocus}
         onDragOver={onDragOver}

@@ -1,4 +1,4 @@
-import { LINE_HEIGHT, MARGIN_POINTS, PLAIN_STYLE, STYLE_FIELDS, type OutputStyle, type StyledFormat } from "@/lib/converters/style";
+import { LINE_HEIGHT, MARGIN_POINTS, STYLE_FIELDS, plainStyle, type OutputStyle, type StyledFormat } from "@/lib/converters/style";
 import { cn } from "@/lib/utils";
 
 const MUTED = 0.55;
@@ -83,7 +83,7 @@ function Slide({ style: s }: { style: OutputStyle }) {
 
 /** A tiny file of the right kind in a style's look. `null` is plain output. */
 export default function StyleThumb({ style, format, className }: { style: OutputStyle | null; format: StyledFormat; className?: string }) {
-  const look = style ?? PLAIN_STYLE;
+  const look = style ?? plainStyle(format);
   return (
     <svg
       viewBox="0 0 96 64"

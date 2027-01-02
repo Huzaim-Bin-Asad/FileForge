@@ -87,6 +87,8 @@ export interface DraftState {
   typing: string | null;
   nextId: number;
   caret: Caret | null;
+  /** A line begun by clicking an empty part of the page. Left without typing, it goes again. */
+  started: { block: number; before: DraftSection[]; after: DraftSection[] } | null;
 }
 
 export type DraftAction =
@@ -98,7 +100,11 @@ export type DraftAction =
   | { type: "cell"; section: number; block: number; row: number; column: number; text: string }
   | { type: "remove"; section: number; block: number }
   /** Without a block to go next to, "above" is the start and "below" the end. */
-  | { type: "insert"; section: number; block: number | null; side: Side; blocks: NewBlock[] }
+  | { type: "insert"; section: number; block: number | null; side: Side; blocks: NewBlock[]; /** Takes the place of that block, an empty line. */ replace?: boolean }
+  /** A new line to type in, after `lines` empty ones. */
+  | { type: "start"; section: number; block: number | null; side: Side; lines?: number }
+  /** Left the line that was started. */
+  | { type: "leave" }
   | { type: "become"; section: number; block: number; kind: TextKind; /** Where the cursor was, to carry on there. */ at?: number }
   | { type: "align"; section: number; block: number; align: Align }
   | { type: "indent"; section: number; block: number; by: 1 | -1 }
@@ -118,7 +124,7 @@ export type DraftAction =
   | { type: "undo"; caret?: Caret }
   | { type: "redo"; caret?: Caret };
 
-export const EMPTY_DRAFT: DraftState = { sections: [], past: [], future: [], revision: 0, typing: null, nextId: 1, caret: null };
+export const EMPTY_DRAFT: DraftState = { sections: [], past: [], future: [], revision: 0, typing: null, nextId: 1, caret: null, started: null };
 const MAX_UNDO = 100;
 export const MAX_DEPTH = 8;
 export const MAX_COLUMNS = 100;
@@ -191,6 +197,14 @@ function takeOut(blocks: DraftBlock[], at: number): DraftBlock[] {
   return out;
 }
 
+/** Without the line that was started, if nothing has been done with it. */
+function withoutStarted(state: DraftState): DraftState {
+  const { started } = state;
+  if (!started) return state;
+  if (started.after !== state.sections) return { ...state, started: null };
+  return { ...state, sections: started.before, past: state.past.slice(0, -1), started: null, caret: null };
+}
+
 export function draftReducer(state: DraftState, action: DraftAction): DraftState {
   if (action.type === "load") return load(action.sections);
   if (action.type === "restore") {
@@ -202,6 +216,15 @@ export function draftReducer(state: DraftState, action: DraftAction): DraftState
       }
     }
     return { ...EMPTY_DRAFT, sections: action.sections, nextId: highest + 1 };
+  }
+  if (action.type === "leave") return withoutStarted(state);
+  if (action.type === "start") {
+    const base = withoutStarted(state);
+    const { section, block, side, lines = 0 } = action;
+    const blocks = Array.from({ length: lines + 1 }, () => textOf("text"));
+    const next = draftReducer(base, { type: "insert", section, block, side, blocks });
+    const id = next.nextId - 1;
+    return next === base ? state : { ...next, caret: { block: id, at: 0 }, started: { block: id, before: base.sections, after: next.sections } };
   }
   if (action.type === "pause") return state.typing ? { ...state, typing: null } : state;
   if (action.type === "undo" || action.type === "redo") {
@@ -247,7 +270,9 @@ export function draftReducer(state: DraftState, action: DraftAction): DraftState
   if (action.type === "insert") {
     const added = action.blocks.map(create);
     const place = block ? at + (action.side === "below" ? 1 : 0) : action.side === "below" ? blocks.length : 0;
-    return change({ blocks: renumber([...blocks.slice(0, place), ...added, ...blocks.slice(place)]) }, { caret: added[0] ? { block: added[0].id, at: 0 } : null });
+    const before = blocks.slice(0, place);
+    if (action.replace && block && hasText(block) && !plainText(block.runs).trim()) before.pop();
+    return change({ blocks: renumber([...before, ...added, ...blocks.slice(place)]) }, { caret: added[0] ? { block: added[0].id, at: 0 } : null });
   }
   if (!block) return state;
   const rev = (block.rev ?? 0) + 1;

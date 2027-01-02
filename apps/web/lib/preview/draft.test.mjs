@@ -66,3 +66,29 @@ test("moved rows, new columns and copies are sent so the server can rebuild them
   const added = act(table, null, { type: "insert", side: "above", blocks: [{ type: "image", image: "x", width: 50, align: "left", alt: "", caption: "" }, { type: "break" }, textOf("checklist")] });
   assert.deepEqual(sent(added).map((b) => b.type ?? b), ["image", "break", "item", 0]);
 });
+
+test("a line started by a click goes again if nothing is typed in it", () => {
+  const before = draftReducer(EMPTY_DRAFT, { type: "load", sections: [{ blocks: [{ type: "paragraph", runs: [{ text: "One" }] }], totalBlocks: 1 }] });
+  const end = { section: 0, block: null, side: "below" };
+  const started = draftReducer(before, { type: "start", ...end });
+  assert.equal(started.sections[0].blocks.length, 2);
+  const left = draftReducer(started, { type: "leave" });
+  assert.equal(left.sections, before.sections);
+  assert.equal(left.past.length, 0);
+
+  // Starting again further down replaces the first try instead of adding to it.
+  const lower = draftReducer(started, { type: "start", ...end, lines: 2 });
+  assert.equal(lower.sections[0].blocks.length, 4);
+  assert.equal(lower.past.length, 1);
+
+  const block = lower.started.block;
+  const typed = draftReducer(lower, { type: "text", section: 0, block, runs: [{ text: "Here" }] });
+  assert.equal(draftReducer(typed, { type: "leave" }).sections, typed.sections);
+});
+
+test("what is added from an empty line takes its place", () => {
+  let state = draftReducer(EMPTY_DRAFT, { type: "load", sections: [{ blocks: [{ type: "paragraph", runs: [{ text: "One" }] }], totalBlocks: 1 }] });
+  state = draftReducer(state, { type: "start", section: 0, block: null, side: "below" });
+  state = draftReducer(state, { type: "insert", section: 0, block: state.started.block, side: "below", replace: true, blocks: [{ type: "rule" }] });
+  assert.deepEqual(state.sections[0].blocks.map((b) => b.type), ["paragraph", "rule"]);
+});

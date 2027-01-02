@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type Dispatch } from "react";
+import { useEffect, useRef, useState, type Dispatch, type KeyboardEvent } from "react";
 import {
   Heading1,
   Heading2,
@@ -20,10 +20,11 @@ import {
 } from "lucide-react";
 import { textOf, type DraftAction, type NewBlock } from "@/components/preview/draft";
 import { useEditor, type Place } from "@/components/preview/editorContext";
+import { selectIn } from "@/components/preview/richText";
 import SignaturePad from "@/components/preview/SignaturePad";
 import { insertsFor, type Insert } from "@/lib/converters/extras";
 
-const INSERTS: Record<Insert, { label: string; Icon: LucideIcon }> = {
+export const INSERTS: Record<Insert, { label: string; Icon: LucideIcon }> = {
   text: { label: "Text", Icon: Type },
   title: { label: "Title", Icon: Heading1 },
   heading: { label: "Heading", Icon: Heading2 },
@@ -52,8 +53,32 @@ export default function InsertPanel({ place, dispatch }: { place: Place; dispatc
   const root = useRef<HTMLDivElement>(null);
   const files = useRef<HTMLInputElement>(null);
 
+  /** Closes, with the cursor back in the line it was opened from. */
+  function close(typed = "") {
+    setInsertAt(null);
+    const field = document.querySelector<HTMLElement>(`main [data-block="${place.block}"]`);
+    if (!field) return;
+    selectIn(field, Infinity);
+    if (typed) document.execCommand("insertText", false, typed);
+  }
+  function onKeyDown(e: KeyboardEvent) {
+    if (e.key === "Escape") return close();
+    if (signing) return;
+    // Someone who wanted a slash presses it again.
+    if (e.key === "/" && place.replace) {
+      e.preventDefault();
+      return close("/");
+    }
+    const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    const choices = [...(root.current?.querySelectorAll<HTMLElement>("[data-choice]") ?? [])];
+    const at = choices.indexOf(document.activeElement as HTMLElement);
+    if (!by || at < 0) return;
+    e.preventDefault();
+    choices[(at + by + choices.length) % choices.length]!.focus();
+  }
+
   useEffect(() => {
-    root.current?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+    root.current?.querySelector<HTMLElement>("[data-choice]")?.focus({ preventScroll: true });
     root.current?.scrollIntoView({ block: "nearest" });
   }, []);
 
@@ -69,14 +94,13 @@ export default function InsertPanel({ place, dispatch }: { place: Place; dispatc
       ref={root}
       role="group"
       aria-label="Add to the document"
-      onKeyDown={(e) => {
-        if (e.key === "Escape") setInsertAt(null);
-      }}
-      className="my-3 scroll-mt-[calc(var(--editor-top,0px)+1rem)] scroll-mb-4 rounded-xl border border-line-strong bg-surface-elevated p-2 font-sans text-base leading-normal text-ink"
+      data-panel={place.block ?? undefined}
+      onKeyDown={onKeyDown}
+      className="my-3 cursor-default scroll-mt-[calc(var(--editor-top,0px)+1rem)] scroll-mb-4 rounded-xl border border-line-strong bg-surface-elevated p-2 font-sans text-base leading-normal text-ink"
     >
       <div className="mb-1 flex items-center justify-between pl-2">
         <p className="text-sm font-medium text-ink-muted">{signing ? "Your signature" : "What do you want to add?"}</p>
-        <button type="button" aria-label="Close" onClick={() => setInsertAt(null)} className="order-last grid h-9 w-9 place-items-center rounded-md text-ink-muted hover:bg-hover hover:text-ink">
+        <button type="button" aria-label="Close" onClick={() => close()} className="order-last grid h-9 w-9 place-items-center rounded-md text-ink-muted hover:bg-hover hover:text-ink">
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
@@ -93,7 +117,7 @@ export default function InsertPanel({ place, dispatch }: { place: Place; dispatc
           {insertsFor(format).map((kind) => {
             const { label, Icon } = INSERTS[kind];
             return (
-              <button key={kind} type="button" onClick={() => choose(kind)} className="flex min-h-10 items-center gap-2.5 rounded-md px-2.5 text-left text-sm font-medium text-ink hover:bg-hover">
+              <button key={kind} type="button" data-choice="" onClick={() => choose(kind)} className="flex min-h-10 items-center gap-2.5 rounded-md px-2.5 text-left text-sm font-medium text-ink hover:bg-hover">
                 <Icon className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
                 {kind === "break" && format === "pptx" ? "New slide" : label}
               </button>

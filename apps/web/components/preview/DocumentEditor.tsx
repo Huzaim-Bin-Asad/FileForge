@@ -1,18 +1,20 @@
 "use client";
 
-import { memo, useState, type CSSProperties, type Dispatch } from "react";
+import { memo, useRef, useState, type CSSProperties, type Dispatch, type FocusEvent, type MouseEvent } from "react";
 import { Check, Plus } from "lucide-react";
-import { BlockFrame, FIELD, STEP, blockName, type BlockPosition, type Shared } from "@/components/preview/blockTools";
+import { BlockFrame, FIELD, LINE, STEP, blockName, type BlockPosition, type Shared } from "@/components/preview/blockTools";
 import { hasText, type Caret, type DraftAction, type DraftBlock, type DraftSection, type DraftTable, type DraftText } from "@/components/preview/draft";
 import { useEditor, type Place } from "@/components/preview/editorContext";
+import { linesTo, placeFor } from "@/components/preview/clickToType";
 import EditableText from "@/components/preview/EditableText";
 import ImageBlock from "@/components/preview/ImageBlock";
-import InsertPanel from "@/components/preview/InsertPanel";
+import { INSERTS } from "@/components/preview/InsertPanel";
 import SheetGrid from "@/components/preview/SheetGrid";
 import Button from "@/components/ui/Button";
-import { NUMBER_PLACES, markingFor, type Extras } from "@/lib/converters/extras";
-import { FONTS, HEADING_SCALE, HTML_WIDTH, LINE_HEIGHT, MARGIN_POINTS, PAGE_POINTS, PLAIN_STYLE, STYLE_FIELDS, isStyledFormat, type OutputStyle } from "@/lib/converters/style";
+import { NUMBER_PLACES, insertsFor, markingFor, type Extras } from "@/lib/converters/extras";
+import { HEADING_SCALE, HTML_WIDTH, LINE_HEIGHT, MARGIN_POINTS, PAGE_POINTS, STYLE_FIELDS, headingLook, isStyledFormat, plainStyle, type OutputStyle } from "@/lib/converters/style";
 import { plainText } from "@/lib/runs";
+import { screenFont } from "@/lib/screenFonts";
 import { cn } from "@/lib/utils";
 
 /** Screen pixels to a point. */
@@ -20,8 +22,8 @@ const PX = 1.3;
 const SHEET = "bg-(--paper) px-4 pt-10 pb-8 shadow-sm ring-1 ring-line-strong sm:px-(--margin)";
 
 /** How wide the page is on screen, so it looks like the real thing. */
-function pageSize(format: string, look: OutputStyle, landscape = false): { width: string; margin: number } {
-  if (format === "docx" || format === "pdf") return { width: `${PAGE_POINTS[look.pageSize][landscape ? 1 : 0] * PX}px`, margin: MARGIN_POINTS[look.margins] * PX };
+function pageSize(format: string, look: OutputStyle, plain: boolean, landscape = false): { width: string; margin: number } {
+  if (format === "docx" || format === "pdf") return { width: `${PAGE_POINTS[look.pageSize][landscape ? 1 : 0] * PX}px`, margin: (plain && format === "docx" ? 72 : MARGIN_POINTS[look.margins]) * PX };
   if (format === "html") return { width: look.width === "full" ? "100%" : `calc(${HTML_WIDTH[look.width]} + 4rem)`, margin: 32 };
   if (format === "xlsx") return { width: "100%", margin: 24 };
   if (format === "pptx") return { width: "60rem", margin: 48 };
@@ -30,14 +32,65 @@ function pageSize(format: string, look: OutputStyle, landscape = false): { width
 
 type BlockProps<T extends DraftBlock> = Shared & BlockPosition & { block: T; /** Where the cursor starts, when it goes here next. */ caret: number | null };
 
-const TextBlock = memo(function TextBlock({ look, revision, caret, rich, ...position }: BlockProps<DraftText> & { rich: boolean }) {
+/** Shortcuts to what else an empty line can become. */
+function QuickAdd({ place, dispatch }: { place: Place; dispatch: Dispatch<DraftAction> }) {
+  const { format, setInsertAt, addPictures } = useEditor();
+  const files = useRef<HTMLInputElement>(null);
+  const button = "grid h-8 w-8 place-items-center rounded-md text-ink-muted hover:bg-hover hover:text-ink";
+  const [Picture, Table] = [INSERTS.image.Icon, INSERTS.table.Icon];
+  return (
+    <div
+      role="group"
+      aria-label="Add here instead"
+      onMouseDown={(e) => e.preventDefault()}
+      className="absolute top-1/2 right-0 z-5 hidden -translate-y-1/2 rounded-lg bg-surface-elevated ring-1 ring-line group-focus-within/block:flex"
+    >
+      {insertsFor(format).includes("image") ? (
+        <button type="button" aria-label="Add a picture here" title="Picture" className={button} onClick={() => files.current?.click()}>
+          <Picture className="h-4 w-4" aria-hidden="true" />
+        </button>
+      ) : null}
+      <button type="button" aria-label="Add a table here" title="Table" className={button} onClick={() => dispatch({ type: "insert", ...place, blocks: [{ type: "table", rows: Array.from({ length: 3 }, () => ["", "", ""]) }] })}>
+        <Table className="h-4 w-4" aria-hidden="true" />
+      </button>
+      <button type="button" aria-label="More to add here" title="More" className={button} onClick={() => setInsertAt(place)}>
+        <Plus className="h-4 w-4" aria-hidden="true" />
+      </button>
+      <input
+        ref={files}
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        aria-label="Choose pictures for this line"
+        onChange={(e) => {
+          const chosen = [...(e.target.files ?? [])];
+          e.target.value = "";
+          if (chosen.length) void addPictures(chosen, place);
+        }}
+      />
+    </div>
+  );
+}
+
+const TextBlock = memo(function TextBlock({ look, plain, format, revision, caret, rich, ...position }: BlockProps<DraftText> & { rich: boolean; plain: boolean; format: string }) {
   const { block, section, name, dispatch } = position;
+  const { setInsertAt } = useEditor();
+  const place: Place = { section, block: block.id, side: "below", replace: true };
+  const empty = block.type === "paragraph" && !block.quote && !block.pre && !plainText(block.runs);
   const on = { section, block: block.id };
   const heading = block.type === "heading";
-  const css: CSSProperties = heading
-    ? { color: look.headingColor, fontWeight: 700, fontSize: `${HEADING_SCALE[block.level - 1]}em`, lineHeight: 1.25 }
+  const title = heading ? headingLook(format, plain ? null : look, block.level) : null;
+  const css: CSSProperties = title
+    ? {
+        color: look.headingColor,
+        fontFamily: screenFont(title.font),
+        fontWeight: title.bold ? 700 : 400,
+        fontSize: `${format === "pptx" ? HEADING_SCALE[0] : title.points / look.fontSize}em`,
+        lineHeight: 1.25,
+      }
     : block.type === "paragraph" && block.pre
-      ? { fontFamily: FONTS.courier.css }
+      ? { fontFamily: screenFont("courier") }
       : {};
   return (
     <BlockFrame {...position} className="my-[0.5em]">
@@ -59,24 +112,26 @@ const TextBlock = memo(function TextBlock({ look, revision, caret, rich, ...posi
             {block.checked ? <Check className="h-[0.9em] w-[0.9em]" strokeWidth={3} aria-hidden="true" /> : null}
           </button>
         ) : (
-          <span aria-hidden="true">{block.ordered ? `${block.index}.` : "•"}</span>
+          <span data-mark="" aria-hidden="true">{block.ordered ? `${block.index}.` : "•"}</span>
         )}
         <EditableText
           key={`${revision}-${block.rev ?? 0}`}
           runs={block.runs}
           block={block.id}
           rich={rich}
-          placeholder={heading ? "Heading" : block.type === "item" ? "List item" : "Type here"}
+          placeholder={heading ? "Heading" : block.type === "item" ? "List item" : "Type here, or press / to add something"}
           caret={caret}
           label={name[0]!.toUpperCase() + name.slice(1)}
           onChange={(runs) => dispatch({ type: "text", ...on, runs })}
           onBlur={() => dispatch({ type: "pause" })}
           onSplit={block.type === "paragraph" && block.pre ? undefined : (before, after) => dispatch({ type: "split", ...on, before, after })}
           onMerge={(direction) => dispatch({ type: "merge", ...on, direction })}
-          className={cn(FIELD, "min-w-0 flex-1")}
+          onSlash={empty ? () => setInsertAt(place) : undefined}
+          className={cn(LINE, "min-w-0 flex-1", block.type === "paragraph" && "max-sm:empty:before:content-['Type_here'] [&:not(:focus)]:empty:before:content-none")}
           style={{ ...css, textAlign: block.type === "item" ? undefined : block.align }}
         />
       </div>
+      {empty ? <QuickAdd place={place} dispatch={dispatch} /> : null}
     </BlockFrame>
   );
 });
@@ -157,19 +212,15 @@ const TableBlock = memo(function TableBlock({ look, revision, caret, ...position
   );
 });
 
-/** Always in view, where the block actions only show while editing. */
-function AddButton({ section, side, open, dispatch, onOpen }: { section: number; side: Place["side"]; open: boolean; dispatch: Dispatch<DraftAction>; onOpen: (place: Place) => void }) {
-  const place = { section, block: null, side };
-  if (open) return <InsertPanel place={place} dispatch={dispatch} />;
+/** For the keyboard, where there is no clicking on the page. In an empty part it also says what to do. */
+function StartLine({ empty, onStart }: { empty: boolean; onStart: () => void }) {
   return (
     <button
       type="button"
-      onClick={() => onOpen(place)}
-      aria-label={side === "above" ? "Add at the start" : "Add at the end"}
-      className="my-2 flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-current/35 font-sans text-sm font-medium opacity-75 hover:opacity-100"
+      onClick={onStart}
+      className={cn("font-sans text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-deep", empty ? "w-full cursor-text py-1 text-left opacity-60" : "sr-only focus:not-sr-only focus:rounded-md focus:px-2 focus:py-1")}
     >
-      <Plus className="h-4 w-4" aria-hidden="true" />
-      Add
+      {empty ? "Click anywhere and start typing" : "Start a new line at the end"}
     </button>
   );
 }
@@ -227,15 +278,15 @@ function watermarkImage(text: string, width: number, height: number): string {
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 
-function SectionEditor({ section, index, format, caret, ...shared }: Omit<Shared, "section"> & { section: DraftSection; index: number; format: string; caret: Caret | null }) {
-  const { insertAt, setInsertAt } = useEditor();
+function SectionEditor({ section, index, format, plain, caret, ...shared }: Omit<Shared, "section"> & { section: DraftSection; index: number; format: string; plain: boolean; caret: Caret | null }) {
   const [shown, setShown] = useState(STEP);
   const { dispatch, look, revision } = shared;
-  const endOpen = (side: Place["side"]) => insertAt?.section === index && insertAt.block === null && insertAt.side === side;
   const unseen = section.totalBlocks - section.seen;
+  const more = section.blocks.length > shown || unseen > 0;
+  const title = headingLook(format, plain ? null : look, 1);
   const kind = format === "xlsx" ? "Sheet" : format === "pptx" ? "Slide" : "Section";
   return (
-    <section aria-label={section.title || `${kind} ${index + 1}`} className={format === "pptx" ? cn(SHEET, "mb-5 sm:aspect-video sm:h-auto") : cn(index > 0 && "mt-[2em] border-t border-dashed border-current/30 pt-[1.5em]")}>
+    <section data-section={index} data-more={more ? "" : undefined} aria-label={section.title || `${kind} ${index + 1}`} className={format === "pptx" ? cn(SHEET, "mb-5 sm:aspect-video sm:h-auto") : cn(index > 0 && "mt-[2em] border-t border-dashed border-current/30 pt-[1.5em]")}>
       {section.title !== undefined ? (
         <div className={cn(format === "xlsx" && "mb-[0.8em] inline-block max-w-full rounded-md border border-current/30 px-[0.7em] py-[0.2em]")}>
           <EditableText
@@ -245,18 +296,17 @@ function SectionEditor({ section, index, format, caret, ...shared }: Omit<Shared
             onChange={(runs) => dispatch({ type: "title", section: index, text: plainText(runs) })}
             onBlur={() => dispatch({ type: "pause" })}
             className={FIELD}
-            style={{ color: look.headingColor, fontWeight: 700, lineHeight: 1.25, fontSize: format === "xlsx" ? undefined : `${HEADING_SCALE[0]}em` }}
+            style={{ color: look.headingColor, fontFamily: screenFont(title.font), fontWeight: title.bold ? 700 : 400, lineHeight: 1.25, fontSize: format === "xlsx" ? undefined : `${format === "docx" ? title.points / look.fontSize : HEADING_SCALE[0]}em` }}
           />
         </div>
       ) : null}
-      {index === 0 && section.blocks.length ? <AddButton section={index} side="above" open={endOpen("above")} dispatch={dispatch} onOpen={setInsertAt} /> : null}
       {format === "xlsx" ? (
-        section.blocks.length ? <SheetGrid blocks={section.blocks.slice(0, shown)} title={section.title} section={index} caret={caret} {...shared} /> : null
+        <SheetGrid blocks={section.blocks.slice(0, shown)} title={section.title} section={index} caret={caret} open={!more} {...shared} />
       ) : (
         section.blocks.slice(0, shown).map((block, i) => {
           const position = { name: blockName(block, i + 1), section: index, isFirst: i === 0, isLast: i === section.blocks.length - 1, ...shared };
           const at = caret?.block === block.id ? caret.at : null;
-          if (hasText(block)) return <TextBlock key={block.id} block={block} caret={at} rich={markingFor(format) !== "none"} {...position} />;
+          if (hasText(block)) return <TextBlock key={block.id} block={block} caret={at} rich={markingFor(format) !== "none"} plain={plain} format={format} {...position} />;
           if (block.type === "table") return <TableBlock key={block.id} block={block} caret={at} {...position} />;
           if (block.type === "image") return <ImageBlock key={block.id} block={block} name={position.name} section={index} isFirst={position.isFirst} isLast={position.isLast} dispatch={shared.dispatch} />;
           return <MarkBlock key={block.id} block={block} format={format} {...position} />;
@@ -271,7 +321,7 @@ function SectionEditor({ section, index, format, caret, ...shared }: Omit<Shared
           <p className="text-sm opacity-75">The rest is too long to show here. It’ll be in your file unchanged.</p>
         ) : null}
       </div>
-      {section.blocks.length <= shown && unseen <= 0 ? <AddButton section={index} side="below" open={endOpen("below")} dispatch={dispatch} onOpen={setInsertAt} /> : null}
+      {more ? null : <StartLine empty={!section.blocks.length && format !== "xlsx"} onStart={() => dispatch({ type: "start", section: index, block: null, side: "below" })} />}
     </section>
   );
 }
@@ -283,6 +333,7 @@ export default function DocumentEditor({
   style,
   revision,
   caret,
+  started,
   extras,
   numbers,
   dispatch,
@@ -293,37 +344,82 @@ export default function DocumentEditor({
   style: OutputStyle | null;
   revision: number;
   caret: Caret | null;
+  /** The line begun by a click, while nothing is in it. */
+  started: number | null;
   extras: Extras;
   /** Where page numbers go. */
   numbers: (typeof NUMBER_PLACES)[number];
   dispatch: Dispatch<DraftAction>;
 }) {
   const [shown, setShown] = useState(20);
-  const look = style ?? PLAIN_STYLE;
+  const look = style ?? plainStyle(format);
   const has = (field: keyof OutputStyle) => isStyledFormat(format) && STYLE_FIELDS[format].has(field);
   const textOnly = !isStyledFormat(format);
-  const page = pageSize(format, look, extras.landscape);
-  const logoUrl = useEditor().assets.get(extras.logo ?? "")?.url;
+  const page = pageSize(format, look, !style, extras.landscape);
+  const { assets, insertAt, setInsertAt } = useEditor();
+  const logoUrl = assets.get(extras.logo ?? "")?.url;
   const [pageWidth, pageHeight] = [PAGE_POINTS[look.pageSize][extras.landscape ? 1 : 0] * PX, PAGE_POINTS[look.pageSize][extras.landscape ? 0 : 1] * PX];
   const css = {
     "--paper": has("background") ? look.background : "#ffffff",
     "--margin": `${page.margin}px`,
     maxWidth: page.width,
     color: look.textColor,
-    fontFamily: textOnly ? FONTS.courier.css : FONTS[look.font].css,
+    fontFamily: screenFont(textOnly ? "courier" : look.font),
     fontSize: has("fontSize") ? look.fontSize * PX : 15,
     lineHeight: has("spacing") ? LINE_HEIGHT[look.spacing] : 1.45,
   } as CSSProperties;
+
+  const clicked = useRef<Place | null>(null);
+  const pressing = useRef(false);
+  /** A click on an empty part of the page starts a line there. A second one starts it where it was clicked, further down. */
+  function onClick(e: MouseEvent<HTMLDivElement>) {
+    const { clientX: x, clientY: y } = e;
+    if (e.detail === 2 && started !== null && clicked.current) {
+      // Where empty lines mean nothing, there are none to add.
+      const lines = format === "xlsx" || format === "md" || clicked.current.block !== null ? 0 : linesTo(started, y);
+      if (lines) dispatch({ type: "start", ...clicked.current, lines });
+      return;
+    }
+    const place = placeFor(e.currentTarget, e.target as HTMLElement, x, y);
+    if (!place) return;
+    clicked.current = place;
+    dispatch({ type: "start", ...place });
+  }
+  function onFocus(e: FocusEvent<HTMLDivElement>) {
+    const target = e.target as HTMLElement;
+    /** What goes away moves what is below it, so not while that is being pressed. */
+    const settled = (then: () => void) => {
+      if (pressing.current) window.addEventListener("pointerup", () => window.setTimeout(then), { once: true });
+      else then();
+    };
+    if (insertAt && target.isContentEditable) settled(() => setInsertAt(null));
+    if (started === null) return;
+    const own = target.closest<HTMLElement>("[data-frame]")?.dataset.frame ?? target.closest<HTMLElement>("[data-panel]")?.dataset.panel;
+    if (Number(own) === started) return;
+    settled(() => dispatch({ type: "leave" }));
+  }
+
   const edge = "flex items-center justify-between gap-4 font-sans text-xs opacity-75";
   return (
     <div className="mx-auto" style={css}>
       <FrontMatter extras={extras} sections={sections} look={look} />
       <div
-        className={cn(format !== "pptx" && cn(SHEET, "min-h-[70dvh]"))}
+        // Only a shortcut: each part also ends with a button for the keyboard.
+        onClick={onClick}
+        onFocus={onFocus}
+        onPointerDown={() => {
+          pressing.current = true;
+          window.addEventListener("pointerup", () => (pressing.current = false), { once: true });
+          window.addEventListener("pointercancel", () => (pressing.current = false), { once: true });
+        }}
+        // The actions would cover the line above while someone types, so they come back with the pointer.
+        onInput={(e) => (e.currentTarget.dataset.typing = "")}
+        onPointerMove={(e) => delete e.currentTarget.dataset.typing}
+        className={cn("cursor-text", format !== "pptx" && cn(SHEET, "min-h-[70dvh] pb-32"))}
         style={extras.watermark ? { backgroundImage: watermarkImage(extras.watermark, pageWidth, pageHeight), backgroundRepeat: "repeat-y", backgroundSize: `min(100%, ${pageWidth}px) auto`, backgroundPosition: "top center" } : undefined}
       >
         {extras.header || logoUrl ? (
-          <div className={cn(edge, "-mt-5 mb-6")}>
+          <div data-no-type="" className={cn(edge, "-mt-5 mb-6")}>
             <p className="min-w-0 break-words">{extras.header}</p>
             {logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element -- it only exists in this browser
@@ -332,7 +428,7 @@ export default function DocumentEditor({
           </div>
         ) : null}
         {sections.slice(0, shown).map((section, i) => (
-          <SectionEditor key={i} section={section} index={i} format={format} look={look} revision={revision} caret={caret} dispatch={dispatch} />
+          <SectionEditor key={i} section={section} index={i} format={format} plain={!style} look={look} revision={revision} caret={caret} dispatch={dispatch} />
         ))}
         {sections.length > shown ? (
           <Button variant="secondary" size="sm" className="mt-4 font-sans" onClick={() => setShown((n) => n + 20)}>
@@ -340,7 +436,7 @@ export default function DocumentEditor({
           </Button>
         ) : null}
         {extras.footer || numbers !== "none" ? (
-          <div className={cn(edge, "relative mt-8")}>
+          <div data-no-type="" className={cn(edge, "relative mt-8")}>
             <p className={cn("min-w-0 break-words", numbers === "left" && "order-last")}>{extras.footer}</p>
             {numbers !== "none" ? <p className={cn(numbers === "center" && "absolute left-1/2 -translate-x-1/2")}>1 / 3</p> : null}
           </div>
