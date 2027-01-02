@@ -26,6 +26,7 @@ export const FORMAT_NAMES: Record<string, string> = {
   html: "HTML",
   md: "Markdown",
   txt: "Text",
+  jpg: "Image",
 };
 
 const SCANS = "Scanned pages. They are pictures, so there is no text to read";
@@ -99,6 +100,15 @@ const PDF_DETAILS: Record<string, Details> = {
     summary: "The text of the page, without tags or scripts.",
     kept: ["Visible text, in document order", "Paragraph and line breaks"],
     notKept: ["Styles, images and links", LATIN_ONLY],
+  },
+  "jpg-pdf": {
+    summary: "JPG, PNG and other pictures in one PDF, each on its own page.",
+    kept: ["Every picture, in the order you choose", "Shape and colors, without cropping", "Captions, headings and text you add in the preview"],
+    notKept: [
+      "Full size. Photos are made smaller, more so the more you add, to fit our 4 MB upload limit",
+      "Text in the pictures. It can’t be selected or searched",
+      "Movement in animated GIFs, and where a photo was taken",
+    ],
   },
   "txt-pdf": {
     summary: "Your text on US Letter pages, line for line.",

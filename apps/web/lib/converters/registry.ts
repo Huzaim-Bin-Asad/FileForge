@@ -61,6 +61,10 @@ const CONVERSION_REGISTRY: Record<string, ConversionDefinition> = {
     supported: true,
     handlers: { epub: epubToPdf, pdf: fromPdf("epub") },
   },
+  "image-pdf": {
+    supported: true,
+    handlers: { jpg: (buffer, filename) => convertDocument(buffer, filename, "jpg", "pdf") },
+  },
 };
 
 // Every pair without PDF goes through the shared document model (document.ts).

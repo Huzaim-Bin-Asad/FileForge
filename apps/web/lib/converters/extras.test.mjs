@@ -210,3 +210,25 @@ test("a font set on part of the text, and empty lines between, reach every forma
   const nothing = editsSchema.parse([{ section: 0, seen: 4, blocks: [{ type: "paragraph", runs: [] }] }]);
   await assert.rejects(convertFile(typeFor("md", "html"), MD, "a.md", { edits: nothing }), /nothing to convert/);
 });
+
+test("pictures become a PDF, one to a page, in the order given", async () => {
+  const pagesOf = async ({ buffer }) => (await PDFDocument.load(buffer)).getPages();
+  const plain = await convertFile("image-pdf", png(1600, 1200), "My photo.PNG");
+  assert.equal(plain.filename, "My photo.pdf");
+  assert.equal((await pagesOf(plain)).length, 1);
+
+  const image = (id) => ({ type: "image", image: id, width: 100, align: "center", alt: "", caption: id === "source" ? "From the file" : "Sent along" });
+  const blocks = [image("pic"), { type: "break" }, image("source")];
+  const made = await convertFile("image-pdf", png(300, 900), "a.jpg", { edits: [{ section: 0, seen: 1, blocks }], images });
+  assert.equal((await pagesOf(made)).length, 2);
+  const { pages } = await new PDFParse({ data: new Uint8Array(made.buffer) }).getText();
+  assert.match(pages[0].text, /Sent along/);
+  assert.match(pages[1].text, /From the file/);
+});
+
+test("pictures are refused when they can't be read, and can't be made from a PDF", async () => {
+  await assert.rejects(convertFile("image-pdf", Buffer.from("not a picture"), "a.png"), (err) => err.status === 422);
+  await assert.rejects(convertFile("image-pdf", Buffer.from("%PDF-"), "a.pdf"), (err) => err.status === 400);
+  const [section] = await previewFile("image-pdf", png(40, 20), "a.png");
+  assert.equal(section.blocks[0].file.data.length, 0);
+});

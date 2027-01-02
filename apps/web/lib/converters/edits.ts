@@ -49,6 +49,13 @@ export type BlockEdit =
   | ImageEdit
   | TableEdit;
 
+/** The id edits use for the converted file itself, when that is a picture. It isn't sent a second time. */
+export const SOURCE_IMAGE = "source";
+
+/** About a picture's real size, as a percentage of a page some 640 pixels wide, and never taller than one. */
+export const pictureWidth = (width: number, height: number): number =>
+  Math.min(100, Math.max(10, Math.floor(Math.min(width / 32, (26 * width) / height)) * 5));
+
 /** Sections that aren't listed stay as they are. */
 export interface SectionEdit {
   section: number;
@@ -72,7 +79,8 @@ export function toPreview(sections: Section[], budget = MAX_PREVIEW): PreviewSec
       if (left <= 0) break;
       if (block.type !== "table") {
         left -= OVERHEAD + ("runs" in block ? block.runs : []).reduce((n, run) => n + run.text.length + OVERHEAD, 0);
-        shown.push(block);
+        // A picture's bytes would fill the response. The browser has the file.
+        shown.push(block.type === "image" ? { ...block, file: { ...block.file, data: new Uint8Array() } } : block);
         continue;
       }
       let rows = 0;

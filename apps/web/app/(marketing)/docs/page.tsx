@@ -164,7 +164,8 @@ export default function DocsPage() {
           <DocSection id="types">
             <p>
               Each type works in both directions. The file’s extension decides which: a{" "}
-              <Code>.docx</Code> sent as <Code>pdf-word</Code> becomes a PDF.
+              <Code>.docx</Code> sent as <Code>pdf-word</Code> becomes a PDF. The exception is{" "}
+              <Code>image-pdf</Code>, which only makes PDFs, from one <Code>.jpg</Code> or <Code>.png</Code> at a time.
             </p>
             <table className="w-full text-left text-[15px]">
               <thead>

@@ -9,7 +9,8 @@ import { SOURCES, resultFor } from "@/components/site/proofViews";
 import { FORMAT_NAMES, TOOLS, toolName, type Tool } from "@/lib/tools";
 import { cn } from "@/lib/utils";
 
-const FORMATS = Object.keys(FORMAT_NAMES);
+/** Those with a sample to show, which pictures don't have. */
+const FORMATS = Object.keys(FORMAT_NAMES).filter((ext) => ext in SOURCES);
 const find = (from: string, to: string) => TOOLS.find((t) => t.from === from && t.to === to);
 
 /** Where the line stops: far enough right that the whole result can be read. */

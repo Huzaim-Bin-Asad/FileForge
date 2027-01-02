@@ -33,12 +33,13 @@ const SAMPLE = [
 ];
 const EXPECTED = ["Harbour survey", "every", "& quay.", "Bring boots", "Waterproof ones", "Station", "North pier", "1.42", "007"];
 
-test("every format converts to every other", () => {
-  assert.equal(CONVERSION_PAIRS.length, 28);
-  assert.equal(new Set(CONVERSION_PAIRS.map((p) => p.type)).size, 28);
+test("every format converts to every other, and pictures to PDF", () => {
+  assert.equal(CONVERSION_PAIRS.length, 29);
+  assert.equal(new Set(CONVERSION_PAIRS.map((p) => p.type)).size, 29);
   for (const ext of FORMATS) assert.deepEqual(getTargetsForExtension(ext).map((t) => t.targetExt), FORMATS.filter((f) => f !== ext));
   assert.equal(getTargetsForExtension("HTM").length, 7);
   assert.equal(getTargetsForExtension("zip").length, 0);
+  for (const ext of ["jpg", "JPEG", "png"]) assert.deepEqual(getTargetsForExtension(ext).map((t) => t.type), ["image-pdf"]);
 });
 
 for (const from of FORMATS.slice(1)) {
