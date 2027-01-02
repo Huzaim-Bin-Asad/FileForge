@@ -25,7 +25,7 @@ export default function FileHandlingPage() {
         <p>
           Your file is uploaded to our server, read in memory for the preview, and uploaded again
           with your changes when you download. We don’t save any of it. While you edit, your own
-          browser holds the file and your changes, and clears them when you download. If you never
+          browser holds the file, your changes and anything you add, and clears them when you download. If you never
           do, they are cleared the next time you use the converter after a day.
         </p>
       </section>
@@ -69,7 +69,7 @@ export default function FileHandlingPage() {
             <Link href="/profile?tab=danger" prefetch={false} className={link}>
               settings
             </Link>{" "}
-            and everything goes: files, history, sessions and API keys.
+            and everything goes: files, history, templates, sessions and API keys.
           </li>
           <li>Files aren’t deleted on a timer. They stay until you do one of the above.</li>
         </ul>
