@@ -55,7 +55,8 @@ const FAQS: { q: string; a: ReactNode }[] = [
     q: "Can I convert several files at once?",
     a: (
       <>
-        Not on this page, which takes one file at a time. For a batch, send the files one after
+        Pictures, yes: choose up to 60 and they become one PDF. Other files go one at a
+        time here. For a batch, send the files one after
         another from your own code with the{" "}
         <Link href="/docs" className={link}>
           API

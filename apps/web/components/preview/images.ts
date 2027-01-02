@@ -24,7 +24,7 @@ function isSeeThrough(context: CanvasRenderingContext2D, width: number, height: 
 }
 
 /** Draws any picture the browser can open again as a small JPEG, or a PNG if it is see-through. This also drops where a photo was taken. */
-export async function readPicture(file: Blob, name: string, maxSide = MAX_SIDE): Promise<Asset> {
+export async function readPicture(file: Blob, name: string, maxSide = MAX_SIDE, quality = 0.82): Promise<Asset> {
   const url = URL.createObjectURL(file);
   try {
     const image = new Image();
@@ -41,7 +41,7 @@ export async function readPicture(file: Blob, name: string, maxSide = MAX_SIDE):
     const context = canvas.getContext("2d", { willReadFrequently: true })!;
     context.imageSmoothingQuality = "high";
     context.drawImage(image, 0, 0, width, height);
-    const blob = isSeeThrough(context, width, height) ? await toBlob(canvas, "image/png") : await toBlob(canvas, "image/jpeg", 0.82);
+    const blob = isSeeThrough(context, width, height) ? await toBlob(canvas, "image/png") : await toBlob(canvas, "image/jpeg", quality);
     return { name, mime: blob.type, bytes: await blob.arrayBuffer(), width, height };
   } finally {
     URL.revokeObjectURL(url);
