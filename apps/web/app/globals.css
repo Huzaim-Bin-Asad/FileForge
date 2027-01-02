@@ -236,6 +236,43 @@
   }
 }
 
+/* A range input drawn by us. Set --fill to how far along it is. */
+@utility slider {
+  --track: linear-gradient(to right, var(--ember-deep) var(--fill, 0%), var(--line-strong) var(--fill, 0%));
+  height: 2.25rem;
+  cursor: pointer;
+  appearance: none;
+  background: transparent;
+  &::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--track);
+  }
+  &::-moz-range-track {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--track);
+  }
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    margin-top: -7px;
+    border: 2px solid var(--surface-elevated);
+    border-radius: 50%;
+    background: var(--ember-deep);
+    box-shadow: 0 0 0 1px var(--ember-deep);
+  }
+  &::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--surface-elevated);
+    border-radius: 50%;
+    background: var(--ember-deep);
+    box-shadow: 0 0 0 1px var(--ember-deep);
+  }
+}
+
 @utility scrollbar-none {
   scrollbar-width: none;
   &::-webkit-scrollbar {
