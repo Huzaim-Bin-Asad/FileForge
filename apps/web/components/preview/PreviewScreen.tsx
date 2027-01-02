@@ -8,7 +8,7 @@ import SuccessMark from "@/components/convert/SuccessMark";
 import DocumentEditor from "@/components/preview/DocumentEditor";
 import DocumentSetup from "@/components/preview/DocumentSetup";
 import EditorBar from "@/components/preview/EditorBar";
-import { EMPTY_DRAFT, draftReducer, toEdits, type DraftAction } from "@/components/preview/draft";
+import { EMPTY_DRAFT, draftReducer, toEdits, type DraftAction, type NewBlock } from "@/components/preview/draft";
 import { EditorProvider, type Place } from "@/components/preview/editorContext";
 import { LOGO_SIDE, loadAsset, readPicture, type LoadedAsset } from "@/components/preview/images";
 import { selectionIn } from "@/components/preview/richText";
@@ -18,10 +18,11 @@ import type { StyleChoice } from "@/components/templates/useStyleChoice";
 import Alert from "@/components/ui/Alert";
 import Button, { ButtonLink, IconButton } from "@/components/ui/Button";
 import Segmented from "@/components/ui/Segmented";
+import { SOURCE_IMAGE, pictureWidth } from "@/lib/converters/edits";
 import { extrasFor, insertsFor, type Extras } from "@/lib/converters/extras";
 import { requestConversion, requestPreview, saveBlob } from "@/lib/convert/client";
 import { isStyledFormat, plainStyle } from "@/lib/converters/style";
-import { getAssets, getDraft, getHandoff, putAsset, putDraft, putHandoff, removePreview, type Asset, type Handoff, type SavedDraft } from "@/lib/preview/store";
+import { getAssets, getDraft, getHandoff, putAsset, putDraft, putHandoff, removePreview, type Asset, type Handoff, type Picture, type SavedDraft } from "@/lib/preview/store";
 import type { Template } from "@/lib/templates";
 import { FORMAT_NAMES } from "@/lib/tools";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/uploadLimits";
@@ -34,6 +35,16 @@ type Loading =
   | { status: "missing" }
   | { status: "failed"; message: string }
   | { status: "ready"; handoff: Handoff; draft: SavedDraft; assets: Map<string, LoadedAsset> };
+
+/** A picture to a page, as changes to a file that holds only the first. */
+function picturePages(pictures: Picture[]): SavedDraft["sections"] {
+  const blocks = pictures.flatMap(({ id, width, height }, i): NewBlock[] => [
+    ...(i ? [{ type: "break" as const }] : []),
+    { type: "image", image: id, width: pictureWidth(width!, height!), align: "center", alt: "", caption: "" },
+  ]);
+  const empty = { ...EMPTY_DRAFT, sections: [{ blocks: [], seen: 1, totalBlocks: 1, changed: true }] };
+  return draftReducer(empty, { type: "insert", section: 0, block: null, side: "below", blocks }).sections;
+}
 
 /** Finds the chosen file and reads it, then hands over to the editor. */
 export default function PreviewScreen({ id, templates, signedIn }: { id: string; templates: Template[]; signedIn: boolean }) {
@@ -51,6 +62,13 @@ export default function PreviewScreen({ id, templates, signedIn }: { id: string;
       if (saved) {
         const assets = new Map([...(await getAssets(id))].map(([key, asset]) => [key, loadAsset(asset)]));
         return { status: "ready", handoff, draft: saved, assets };
+      }
+      if (handoff.pictures) {
+        // All here already, so there is nothing to ask the server.
+        const pictures = handoff.pictures.map((picture, i) => ({ ...picture, id: i ? picture.id : SOURCE_IMAGE }));
+        for (const { id: key, ...asset } of pictures) await putAsset(id, key, asset);
+        const draft = { sections: picturePages(pictures), choice: handoff.choice };
+        return { status: "ready", handoff, draft, assets: new Map(pictures.map(({ id: key, ...asset }) => [key, loadAsset(asset)])) };
       }
       const result = await requestPreview(handoff.file, handoff.type, signal);
       if (!result.ok) return { status: "failed", message: result.message };
@@ -110,7 +128,7 @@ function Editor({ id, handoff, draft: initial, assets: initialAssets, templates,
   const router = useRouter();
 
   const name = FORMAT_NAMES[format]!;
-  const edited = draft.sections.some((s) => s.changed) || Object.values(extras).some((v) => (Array.isArray(v) ? v.length : v));
+  const edited = (handoff.pictures ? draft.past.length > 0 : draft.sections.some((s) => s.changed)) || Object.values(extras).some((v) => (Array.isArray(v) ? v.length : v));
 
   useEffect(() => {
     document.title = `${file.name} to ${name} | FileForge`;
@@ -295,7 +313,7 @@ function Editor({ id, handoff, draft: initial, assets: initialAssets, templates,
     setDone(null);
     const used = new Set(sections.flatMap((s) => s.blocks.flatMap((b) => (b.type === "image" ? [b.image] : []))));
     if (extras.logo) used.add(extras.logo);
-    const send = (keys: Iterable<string>) => [...keys].flatMap((key): [string, Blob][] => (assets.has(key) ? [[key, assets.get(key)!.blob]] : []));
+    const send = (keys: Iterable<string>) => [...keys].flatMap((key): [string, Blob][] => (key !== SOURCE_IMAGE && assets.has(key) ? [[key, assets.get(key)!.blob]] : []));
     const result = await requestConversion({
       file,
       type,

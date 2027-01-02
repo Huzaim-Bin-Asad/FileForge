@@ -1,7 +1,7 @@
 import { and, desc, eq, gte, inArray, lt, sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { conversions, jobs } from "@/lib/db/schema";
-import { CONVERSION_PAIRS } from "@/lib/converters/catalog";
+import { CONVERSION_PAIRS, spellingsOf } from "@/lib/converters/catalog";
 import {
   bucketKeys,
   formatBucketLabel,
@@ -70,7 +70,7 @@ export async function getDashboardData(
 
   const pairFilter: SQL[] = pair
     ? [
-        inArray(conversions.sourceFormat, pair.extensions),
+        inArray(conversions.sourceFormat, pair.extensions.flatMap(spellingsOf)),
         inArray(conversions.targetFormat, pair.extensions),
       ]
     : [];

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type DragEvent, type ReactNode } from "react";
-import { Upload, X } from "lucide-react";
+import { Loader2, Upload, X } from "lucide-react";
 import { iconButtonClass } from "@/components/ui/Button";
 import FormatIcon from "@/components/convert/FormatIcon";
 import { ACCEPTED_EXTENSIONS, normalizeExtension } from "@/lib/converters/catalog";
@@ -9,7 +9,7 @@ import { formatBytes } from "@/lib/dashboard/stats";
 import { MAX_UPLOAD_LABEL } from "@/lib/uploadLimits";
 import { cn } from "@/lib/utils";
 
-const ACCEPT = ACCEPTED_EXTENSIONS.map((ext) => `.${ext}`).join(",");
+const ACCEPT = [...ACCEPTED_EXTENSIONS.map((ext) => `.${ext}`), "image/*"].join(",");
 
 export function getExtension(filename: string): string {
   return normalizeExtension(filename.match(/\.([^.]+)$/)?.[1] ?? "");
@@ -20,13 +20,16 @@ export function getExtension(filename: string): string {
  * click, drop, Tab and Enter all work without any scripting of our own.
  */
 export function FilePicker({
-  onFileSelect,
+  onFilesSelect,
   accept = ACCEPT,
+  multiple = false,
   className,
   children,
 }: {
-  onFileSelect: (file: File) => void;
+  /** Never empty. Dropping can give several even without `multiple`. */
+  onFilesSelect: (files: File[]) => void;
   accept?: string;
+  multiple?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -35,8 +38,8 @@ export function FilePicker({
   function handleDrop(e: DragEvent) {
     e.preventDefault();
     setDragging(false);
-    const dropped = e.dataTransfer.files[0];
-    if (dropped) onFileSelect(dropped);
+    const dropped = [...e.dataTransfer.files];
+    if (dropped.length) onFilesSelect(dropped);
   }
 
   return (
@@ -59,10 +62,11 @@ export function FilePicker({
       <input
         type="file"
         accept={accept}
+        multiple={multiple}
         className="sr-only"
         onChange={(e) => {
-          const picked = e.target.files?.[0];
-          if (picked) onFileSelect(picked);
+          const picked = [...(e.target.files ?? [])];
+          if (picked.length) onFilesSelect(picked);
           // Lets the same file be picked again after it's removed.
           e.target.value = "";
         }}
@@ -73,23 +77,30 @@ export function FilePicker({
 }
 
 export default function FileDropzone({
-  onFileSelect,
-  accept,
+  onFilesSelect,
   title = "Drop a file here",
-  formats = "PDF, Word, Excel, PowerPoint, EPUB, HTML, Markdown or text",
+  hint = `PDF, Word, Excel, PowerPoint, EPUB, HTML, Markdown or text, up to ${MAX_UPLOAD_LABEL}, or pictures to put in a PDF`,
+  action = "Choose a file",
   sheets = ["docx", "xlsx", "pdf"],
+  reading = false,
+  refused,
 }: {
   /** Extensions of the three sheets shown: left, right, front. */
   sheets?: [string, string, string];
-  onFileSelect: (file: File) => void;
-  accept?: string;
+  /** One document, or several pictures. */
+  onFilesSelect: (files: File[]) => void;
   title?: string;
-  formats?: string;
+  hint?: string;
+  action?: string;
+  /** Pictures are being opened. */
+  reading?: boolean;
+  /** Why the last files weren't taken. */
+  refused?: string | null;
 }) {
   return (
     <FilePicker
-      onFileSelect={onFileSelect}
-      accept={accept}
+      multiple
+      onFilesSelect={onFilesSelect}
       className="group flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-line-strong px-4 py-6 text-center hover:border-ink data-dragging:border-ember-deep data-dragging:border-solid data-dragging:bg-ember-soft sm:py-12"
     >
       <span className="sheet-fan mb-3 sm:mb-5" aria-hidden="true">
@@ -99,11 +110,16 @@ export default function FileDropzone({
       </span>
       <span className="type-display text-2xl sm:text-3xl text-ink">{title}</span>
       <span className="mt-1 max-w-xs text-sm sm:mt-1.5 sm:text-[15px] text-ink-muted">
-        {formats}, up to {MAX_UPLOAD_LABEL}
+        {hint}
       </span>
+      {refused ? (
+        <span role="alert" className="mt-3 max-w-sm text-sm text-danger">
+          {refused}
+        </span>
+      ) : null}
       <span className="mt-4 wipe wipe-with inline-flex min-h-12 sm:mt-6 sm:min-h-13 items-center gap-2 rounded-lg bg-ember px-6 font-semibold text-on-ember">
-        <Upload className="h-4.5 w-4.5" aria-hidden="true" />
-        Choose a file
+        {reading ? <Loader2 className="h-4.5 w-4.5 animate-spin" aria-hidden="true" /> : <Upload className="h-4.5 w-4.5" aria-hidden="true" />}
+        <span role="status">{reading ? "Opening your pictures…" : action}</span>
       </span>
     </FilePicker>
   );

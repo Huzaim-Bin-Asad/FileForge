@@ -9,6 +9,8 @@ import type { StyleChoice } from "@/components/templates/useStyleChoice";
  */
 export interface Handoff {
   file: File;
+  /** When pictures were chosen, all of them in order. `file` is the first. */
+  pictures?: Picture[];
   type: string;
   targetExt: string;
   choice: StyleChoice;
@@ -34,6 +36,8 @@ export interface Asset {
   width?: number;
   height?: number;
 }
+
+export type Picture = Asset & { id: string };
 
 const KEEP_MS = 24 * 60 * 60 * 1000;
 const STORES = ["files", "drafts", "assets"] as const;

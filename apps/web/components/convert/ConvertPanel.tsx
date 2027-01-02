@@ -9,6 +9,7 @@ import Button, { iconButtonClass } from "@/components/ui/Button";
 import Card, { CardHeader } from "@/components/ui/Card";
 import Dropdown from "@/components/ui/Dropdown";
 import FileDropzone, { SelectedFile } from "@/components/convert/FileDropzone";
+import PictureList from "@/components/convert/PictureList";
 import TargetPicker from "@/components/convert/TargetPicker";
 import StylePicker from "@/components/templates/StylePicker";
 import { useStyleChoice } from "@/components/templates/useStyleChoice";
@@ -45,11 +46,11 @@ export default function ConvertPanel({
   templates?: Template[];
 }) {
   const router = useRouter();
-  const { file, select, restore, targets, target, setTarget, problem } = useFileChoice();
+  const { file, pictures, reading, refused, select, arrange, clear, restore, targets, target, setTarget, problem } = useFileChoice();
   const { choice, setChoice } = useStyleChoice(target?.targetExt);
   const [collectionId, setCollectionId] = useState("");
   const preview = useStartPreview((handoff) => {
-    restore(handoff.file, handoff.type);
+    restore(handoff.file, handoff.type, handoff.pictures);
     setChoice(handoff.choice);
     setCollectionId(handoff.collectionId ?? "");
   });
@@ -77,12 +78,16 @@ export default function ConvertPanel({
     <>
       <div className="dog-ear rounded-xl border border-line-strong bg-surface-elevated p-3 pt-8 sm:p-7 sm:pt-12">
         {!file ? (
-          <FileDropzone onFileSelect={select} />
+          <FileDropzone onFilesSelect={select} reading={reading} refused={refused} />
         ) : (
           <div className="flex flex-col gap-4 sm:gap-6">
-            <SelectedFile file={file} problem={problem} onRemove={() => select(null)} />
-            {problem ? (
-              <Button variant="secondary" onClick={() => select(null)} className="self-start">
+            {pictures ? (
+              <PictureList pictures={pictures} reading={reading} problem={problem ?? refused} onChange={arrange} onAdd={select} />
+            ) : (
+              <SelectedFile file={file} problem={problem} onRemove={clear} />
+            )}
+            {problem && pictures ? null : problem ? (
+              <Button variant="secondary" onClick={clear} className="self-start">
                 Choose another file
               </Button>
             ) : (
@@ -115,9 +120,9 @@ export default function ConvertPanel({
                 )}
                 <Button
                   size="lg"
-                  disabled={!target}
+                  disabled={!target || reading}
                   loading={preview.starting}
-                  onClick={() => target && preview.start({ file, type: target.type, targetExt: target.targetExt, choice, sessionId, collectionId })}
+                  onClick={() => target && preview.start({ file, pictures, type: target.type, targetExt: target.targetExt, choice, sessionId, collectionId })}
                 >
                   {target ? `Convert to ${FORMAT_NAMES[target.targetExt]}` : "Pick a format to continue"}
                 </Button>

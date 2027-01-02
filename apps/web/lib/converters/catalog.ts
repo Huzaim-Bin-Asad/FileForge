@@ -35,7 +35,10 @@ const FORMATS = [
 
 const isPair = (pair: ConversionPair, a: string, b: string) => pair.extensions.includes(a) && pair.extensions.includes(b);
 
-/** Any format to any other: the older pairs, then the rest. */
+/** Pictures, as JPEG or PNG. These only go one way, so "jpg" isn't among the formats to convert to. */
+const IMAGE_PAIR: ConversionPair = { type: "image-pdf", extensions: ["jpg", "pdf"], labels: { jpg: "Image", pdf: "PDF" } };
+
+/** Any document format to any other: the older pairs, then the rest. Pictures come last. */
 export const CONVERSION_PAIRS: ConversionPair[] = [
   ...NAMED_PAIRS,
   ...FORMATS.flatMap((a, i) =>
@@ -47,10 +50,14 @@ export const CONVERSION_PAIRS: ConversionPair[] = [
         labels: { [a.ext]: a.label, [b.ext]: b.label },
       }))
   ),
+  IMAGE_PAIR,
 ];
 
-/** "htm" is accepted as an input alongside "html" but isn't its own pair. */
-const EXTENSION_ALIASES: Record<string, string> = { htm: "html" };
+/** Accepted as inputs, but not pairs of their own. */
+const EXTENSION_ALIASES: Record<string, string> = { htm: "html", jpeg: "jpg", png: "jpg" };
+
+/** An extension and the others that mean the same, as files may have been recorded under any of them. */
+export const spellingsOf = (ext: string): string[] => [ext, ...Object.keys(EXTENSION_ALIASES).filter((alias) => EXTENSION_ALIASES[alias] === ext)];
 
 export interface ConversionTarget {
   type: string;

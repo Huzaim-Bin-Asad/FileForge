@@ -1,3 +1,4 @@
+import { normalizeExtension } from "@/lib/converters/catalog";
 import { cn } from "@/lib/utils";
 import { FORMAT_NAMES } from "@/lib/tools";
 
@@ -10,9 +11,10 @@ const COLORS: Record<string, string> = {
   html: "var(--fmt-html)",
   txt: "var(--fmt-txt)",
   epub: "var(--fmt-epub)",
+  jpg: "var(--fmt-jpg)",
 };
 
-const colorFor = (ext: string) => COLORS[ext] ?? "var(--fmt-txt)";
+const colorFor = (ext: string) => COLORS[normalizeExtension(ext)] ?? "var(--fmt-txt)";
 
 /** The file type as a small colored label. The extension is real text, so color is never the only cue. */
 export function FormatTag({ ext, className }: { ext: string; className?: string }) {
