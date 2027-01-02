@@ -44,6 +44,7 @@
   --fmt-html: #7638bd;
   --fmt-txt: #5b6370;
   --fmt-epub: #0a6c7f;
+  --fmt-jpg: #806000;
   /* Syntax colors. Code is always on the dark --code, in every theme. */
   --code-comment: #8fa6a3;
   --code-string: #a5de94;

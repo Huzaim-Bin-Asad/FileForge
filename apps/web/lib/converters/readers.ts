@@ -4,7 +4,9 @@ import mammoth from "mammoth";
 import { type Block, type Run, type Section, plainText, pushTable, safeHref, tidyRuns } from "./document";
 import { layoutUnwrapper } from "./docxTables";
 import { readEpubChapters } from "./epub";
+import { pictureWidth } from "./edits";
 import { ConversionError } from "./errors";
+import { readImageFile } from "./imageFile";
 import { markdownToBlocks } from "./markdownReader";
 import { attribute, decodeEntities, htmlToBlocks, tokenize } from "./markup";
 
@@ -247,6 +249,12 @@ function readTxt(buffer: Buffer): Section[] {
   return [{ blocks }];
 }
 
+function readPicture(buffer: Buffer): Section[] {
+  const file = readImageFile(buffer);
+  if (!file) throw new ConversionError("We couldn’t read this picture. Use a PNG or JPEG of up to 30 megapixels.", 422);
+  return [{ blocks: [{ type: "image", file, width: pictureWidth(file.width, file.height), align: "center", alt: "", caption: "" }] }];
+}
+
 export const READERS: Record<string, (buffer: Buffer) => Section[] | Promise<Section[]>> = {
   docx: readDocx,
   xlsx: readXlsx,
@@ -255,4 +263,5 @@ export const READERS: Record<string, (buffer: Buffer) => Section[] | Promise<Sec
   html: (buffer) => [{ blocks: htmlToBlocks(decode(buffer)) }],
   md: (buffer) => [{ blocks: markdownToBlocks(decode(buffer)) }],
   txt: readTxt,
+  jpg: readPicture,
 };

@@ -29,9 +29,9 @@ export default async function ToolPage({ params }: Props) {
   const user = await getSessionUser();
   const templates = user ? await listTemplatesOrNone(user.id) : [];
 
-  const reverse = TOOLS.find((t) => t.from === tool.to && t.to === tool.from)!;
+  const reverse = TOOLS.find((t) => t.from === tool.to && t.to === tool.from);
   const related = [
-    reverse,
+    ...(reverse ? [reverse] : []),
     ...TOOLS.filter((t) => t.from === tool.from && t !== tool),
     ...TOOLS.filter((t) => t.to === tool.to && t !== tool),
   ].slice(0, 6);

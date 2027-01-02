@@ -12,7 +12,7 @@ export function useStartPreview(restore: (handoff: Handoff) => void) {
   const router = useRouter();
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const resumed = useRef<{ id: string; file: File; type: string } | null>(null);
+  const resumed = useRef<Pick<Handoff, "file" | "pictures" | "type"> & { id: string } | null>(null);
 
   const onFound = useEffectEvent(restore);
   useEffect(() => {
@@ -23,7 +23,7 @@ export function useStartPreview(restore: (handoff: Handoff) => void) {
       if (!id) return;
       const [handoff, draft] = await Promise.all([getHandoff(id), getDraft(id)]);
       if (left || !handoff) return;
-      resumed.current = { id, file: handoff.file, type: handoff.type };
+      resumed.current = { id, file: handoff.file, pictures: handoff.pictures, type: handoff.type };
       onFound({ ...handoff, choice: draft?.choice ?? handoff.choice });
     }
     resume().catch(() => {
@@ -36,7 +36,7 @@ export function useStartPreview(restore: (handoff: Handoff) => void) {
 
   async function start(handoff: Omit<Handoff, "from">) {
     const before = resumed.current;
-    const same = before?.file === handoff.file && before.type === handoff.type;
+    const same = before !== null && (handoff.pictures ? before.pictures === handoff.pictures : before.file === handoff.file) && before.type === handoff.type;
     const id = same ? before.id : newPreviewId();
     const from = window.location.pathname;
     setStarting(true);

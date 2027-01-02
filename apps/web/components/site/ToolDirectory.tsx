@@ -13,7 +13,7 @@ const GROUPS = Object.entries(FORMAT_NAMES).map(([ext, name]) => ({
 export default function ToolDirectory() {
   return (
     <>
-      <nav aria-label="Jump to a format" className="mb-8 grid grid-cols-8 gap-1.5 sm:mb-14 sm:flex sm:flex-wrap sm:gap-2">
+      <nav aria-label="Jump to a format" className="mb-8 grid grid-cols-5 gap-1.5 sm:mb-14 sm:flex sm:flex-wrap sm:gap-2">
         {GROUPS.map((group) => (
           <a
             key={group.ext}

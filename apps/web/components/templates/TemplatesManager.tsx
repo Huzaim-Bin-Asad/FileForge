@@ -70,7 +70,7 @@ function FromFile({ onRead }: { onRead: (draft: Draft) => void }) {
     <div className="space-y-4">
       <FilePicker
         accept=".xlsx,.docx,.pptx"
-        onFileSelect={read}
+        onFilesSelect={([file]) => read(file!)}
         className="flex min-h-36 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-line-strong px-4 py-6 text-center hover:border-ink data-dragging:border-solid data-dragging:border-ember-deep data-dragging:bg-ember-soft"
       >
         {reading ? (

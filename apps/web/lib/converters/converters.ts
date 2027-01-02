@@ -12,7 +12,7 @@ import { toSheetRows } from "./sheetRows";
 import type { OutputStyle } from "./style";
 import { WRITERS } from "./writers";
 import { applyEdits, isBlank } from "./applyEdits";
-import type { SectionEdit } from "./edits";
+import { SOURCE_IMAGE, type SectionEdit } from "./edits";
 import type { ReadyExtras } from "./extras";
 import { epubToPdfBuffer } from "./epub";
 import type { ConversionResult } from "./types";
@@ -179,7 +179,8 @@ export async function convertDocument(
   // Plain API conversions keep the file's own structure.
   let sections = style || edits ? await readForEditing(buffer, from, to) : arrange(await readDocument(buffer, from, to), from, to);
   if (edits?.length) {
-    sections = applyEdits(sections, edits, images);
+    const source = from === "jpg" ? sections[0]!.blocks[0] : undefined;
+    sections = applyEdits(sections, edits, source?.type === "image" ? new Map(images).set(SOURCE_IMAGE, source.file) : images);
     if (!sections.some((s) => s.title || s.blocks.some((b) => !isBlank(b)))) {
       throw new ConversionError("Everything was removed, so there is nothing to convert.", 422);
     }
